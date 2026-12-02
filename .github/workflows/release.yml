@@ -1,0 +1,127 @@
+name: Build & Release MOUSSAHAMDI Notebook 1.0.0 Gold
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Windows x64 (Setup EXE + Portable ZIP)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller pillow
+      - name: Run automated tests
+        run: python notebook_app/tests/test_notebook_app.py
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+      - name: Build Windows Portable ZIP & Setup EXE
+        shell: pwsh
+        run: ./notebook_app/packaging/build_windows.ps1 -PythonExe python
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: notebook_app/release/*
+
+  build-linux:
+    name: Linux x86_64 (AppImage + DEB + RPM + Tarball)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install system & Python dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-xinerama0 rpm wget
+          sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2 || true
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller pillow
+          wget -q https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage -O /tmp/appimagetool
+          chmod +x /tmp/appimagetool
+          sudo mv /tmp/appimagetool /usr/local/bin/appimagetool
+      - name: Run automated tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python notebook_app/tests/test_notebook_app.py
+      - name: Build Linux AppImage, DEB, RPM & Tarball
+        run: |
+          chmod +x notebook_app/packaging/build_linux.sh notebook_app/packaging/install_linux.sh
+          ./notebook_app/packaging/build_linux.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-release
+          path: notebook_app/release/*
+
+  build-macos:
+    name: macOS (${{ matrix.arch_label }} DMG)
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch_label: Apple-Silicon-arm64
+          - os: macos-15-intel
+            arch_label: Intel-x86_64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller pillow
+      - name: Run automated tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python notebook_app/tests/test_notebook_app.py
+      - name: Build macOS .app & .dmg
+        run: |
+          chmod +x notebook_app/packaging/build_macos.sh
+          ./notebook_app/packaging/build_macos.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.arch_label }}-release
+          path: notebook_app/release/*
+
+  publish-release:
+    name: Publish Official GitHub Release (All 3 OS Installers + SHA256)
+    needs: [build-windows, build-linux, build-macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: all-releases
+          merge-multiple: true
+      - name: Create SHA256SUMS.txt
+        run: |
+          cd all-releases
+          sha256sum * > SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: MOUSSAHAMDI Notebook 1.0.0 Gold
+          body: |
+            ## MOUSSAHAMDI Notebook 1.0.0 Gold (Free Edition)
+            Official Website: https://www.moussahamdi.com
+
+            ### Verified Official Downloads
+            - **Windows (x64)**: Setup Wizard (`.exe`) & Portable Archive (`.zip`)
+            - **Linux (All Distributions)**: Universal `.AppImage`, Ubuntu/Debian/Mint `.deb`, Fedora/openSUSE `.rpm`, Portable `.tar.gz`
+            - **macOS**: Apple Silicon (`arm64`) & Intel (`x86_64`) `.dmg`
+            - **Security Verification**: Check file integrity against `SHA256SUMS.txt`
+          files: all-releases/*

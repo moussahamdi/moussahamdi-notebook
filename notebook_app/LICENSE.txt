@@ -1,0 +1,17 @@
+MOUSSAHAMDI Notebook 1.0.0 Gold — Freeware License
+Copyright (c) Moussa Hamdi — https://www.moussahamdi.com
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+MOUSSAHAMDI Notebook 1.0.0 Gold ("the Software") from https://www.moussahamdi.com
+to download, install, and use the Software for personal or commercial purposes,
+subject to the following conditions:
+
+1. The Software is distributed FREE OF CHARGE as the official 1.0.0 Gold Edition.
+2. You may redistribute unmodified official installers provided that clear credit
+   and a link to https://www.moussahamdi.com are preserved.
+3. You may not sell, rebrand, or repackage the Software with malware or adware.
+4. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY CLAIM OR DAMAGES
+   ARISING FROM THE USE OF THE SOFTWARE.
+
+Official Website: https://www.moussahamdi.com

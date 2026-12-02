@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "moussahamdi-notebook"
+version = "1.0.0"
+description = "MOUSSAHAMDI Notebook 1.0.0 Gold — Free Classic-Messenger Sticky Notebook (www.moussahamdi.com)"
+readme = "README.md"
+license = { file = "LICENSE.txt" }
+authors = [{ name = "Moussa Hamdi" }]
+requires-python = ">=3.10"
+dependencies = [
+    "PySide6>=6.7.0",
+    "SQLAlchemy>=2.0.30",
+]
+keywords = ["notebook", "sticky-notes", "desktop", "pyside6", "arabic", "rtl", "moussahamdi"]
+
+[project.urls]
+Homepage = "https://www.moussahamdi.com"
+Repository = "https://github.com/moussahamdi/moussahamdi-notebook"
+
+[project.gui-scripts]
+moussahamdi-notebook = "notebook_app.run:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["notebook_app*"]
+
+[tool.setuptools.package-data]
+notebook_app = ["assets/*.png", "assets/*.ico", "assets/*.svg", "LICENSE.txt"]

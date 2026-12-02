@@ -1,0 +1,12 @@
+"""MOUSSAHAMDI Notebook 1.0.0 Gold — Free Standalone Sticky Notebook (www.moussahamdi.com)."""
+
+__app_name__ = "MOUSSAHAMDI Notebook"
+__version__ = "1.0.0"
+__release_tag__ = "1.0.0 Gold"
+__full_title__ = "MOUSSAHAMDI Notebook 1.0.0 Gold"
+__author__ = "Moussa Hamdi"
+__organization__ = "MOUSSAHAMDI"
+__domain__ = "moussahamdi.com"
+__website__ = "https://www.moussahamdi.com"
+__website_display__ = "www.moussahamdi.com"
+__license__ = "Freeware (Free Gold Edition)"

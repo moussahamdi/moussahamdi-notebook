@@ -1,0 +1,145 @@
+# -*- mode: python ; coding: utf-8 -*-
+"""
+Unified Cross-Platform PyInstaller Spec for MOUSSAHAMDI Notebook 1.0.0 Gold
+Supports Windows (.exe), Linux (ELF), and macOS (.app bundle).
+"""
+
+import sys
+from pathlib import Path
+
+SPEC_DIR = Path(SPECPATH).resolve()
+APP_DIR = SPEC_DIR.parent
+REPO_ROOT = APP_DIR.parent
+
+is_win = sys.platform == "win32"
+is_mac = sys.platform == "darwin"
+
+datas = [
+    (str(APP_DIR / "assets" / "icon.png"), "notebook_app/assets"),
+    (str(APP_DIR / "assets" / "icon.ico"), "notebook_app/assets"),
+    (str(APP_DIR / "assets" / "icon.svg"), "notebook_app/assets"),
+    (str(APP_DIR / "LICENSE.txt"), "."),
+]
+
+hiddenimports = [
+    "sqlalchemy.dialects.sqlite",
+    "sqlalchemy.sql.default_comparator",
+    "notebook_app",
+    "notebook_app.core.database",
+    "notebook_app.core.i18n",
+    "notebook_app.core.theme",
+    "notebook_app.services.note_service",
+    "notebook_app.ui.title_bar",
+    "notebook_app.ui.note_dialog",
+    "notebook_app.ui.about_dialog",
+    "notebook_app.ui.main_window",
+]
+
+# Exclude heavy unrelated PySide6 modules (WebEngine, 3D, Multimedia, Quick, Pdf) to keep installer compact & fast!
+excludes = [
+    "PySide6.QtWebEngineCore",
+    "PySide6.QtWebEngineWidgets",
+    "PySide6.QtWebEngineQuick",
+    "PySide6.Qt3DCore",
+    "PySide6.Qt3DRender",
+    "PySide6.Qt3DInput",
+    "PySide6.Qt3DLogic",
+    "PySide6.Qt3DExtras",
+    "PySide6.QtMultimedia",
+    "PySide6.QtMultimediaWidgets",
+    "PySide6.QtQuick",
+    "PySide6.QtQuickWidgets",
+    "PySide6.QtQml",
+    "PySide6.QtPdf",
+    "PySide6.QtPdfWidgets",
+    "PySide6.QtCharts",
+    "PySide6.QtDataVisualization",
+    "PySide6.QtBluetooth",
+    "PySide6.QtNfc",
+    "PySide6.QtPositioning",
+    "PySide6.QtLocation",
+    "PySide6.QtSensors",
+    "PySide6.QtSerialPort",
+    "PySide6.QtSql",
+    "PySide6.QtTest",
+    "PySide6.QtDesigner",
+    "PySide6.QtHelp",
+    "PySide6.QtNetwork",
+    "PySide6.QtOpenGL",
+    "PySide6.QtOpenGLWidgets",
+    "PySide6.QtSvg",
+    "PySide6.QtSvgWidgets",
+    "tkinter",
+    "matplotlib",
+    "numpy",
+    "cv2",
+    "PIL",
+    "fastapi",
+    "uvicorn",
+    "httpx",
+]
+
+a = Analysis(
+    [str(APP_DIR / "run.py")],
+    pathex=[str(REPO_ROOT)],
+    binaries=[],
+    datas=datas,
+    hiddenimports=hiddenimports,
+    hookspath=[],
+    hooksconfig={},
+    runtime_hooks=[],
+    excludes=excludes,
+    noarchive=False,
+)
+
+pyz = PYZ(a.pure)
+
+icon_file = None
+if is_win and (APP_DIR / "assets" / "icon.ico").exists():
+    icon_file = str(APP_DIR / "assets" / "icon.ico")
+elif is_mac and (APP_DIR / "assets" / "icon.icns").exists():
+    icon_file = str(APP_DIR / "assets" / "icon.icns")
+elif (APP_DIR / "assets" / "icon.png").exists():
+    icon_file = str(APP_DIR / "assets" / "icon.png")
+
+exe = EXE(
+    pyz,
+    a.scripts,
+    [],
+    exclude_binaries=True,
+    name="MOUSSAHAMDI-Notebook",
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=False,
+    console=False,
+    disable_windowed_traceback=False,
+    icon=icon_file,
+    version=str(SPEC_DIR / "windows_version_info.txt") if is_win else None,
+)
+
+coll = COLLECT(
+    exe,
+    a.binaries,
+    a.datas,
+    strip=False,
+    upx=False,
+    name="MOUSSAHAMDI-Notebook",
+)
+
+if is_mac:
+    app = BUNDLE(
+        coll,
+        name="MOUSSAHAMDI Notebook.app",
+        icon=icon_file,
+        bundle_identifier="com.moussahamdi.notebook",
+        version="1.0.0",
+        info_plist={
+            "CFBundleDisplayName": "MOUSSAHAMDI Notebook",
+            "CFBundleName": "MOUSSAHAMDI Notebook",
+            "CFBundleShortVersionString": "1.0.0",
+            "CFBundleVersion": "1.0.0 Gold",
+            "NSHumanReadableCopyright": "Copyright (c) Moussa Hamdi — www.moussahamdi.com",
+            "NSHighResolutionCapable": True,
+        },
+    )
