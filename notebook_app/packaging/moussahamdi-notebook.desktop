@@ -1,16 +1,16 @@
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=MOUSSAHAMDI Notebook 1.0.0 Gold
-Name[ar]=مفكرة MOUSSAHAMDI 1.0.0 Gold
+Name=MOUSSAHAMDI Notebook 1.1.0 Gold
+Name[ar]=مفكرة MOUSSAHAMDI 1.1.0 Gold
 GenericName=Smart Sticky Notebook
 GenericName[ar]=المفكرة الذكية
-Comment=Free classic-Messenger sticky notebook — www.moussahamdi.com
-Comment[ar]=المفكرة الذكية المجانية بحجم الماسنجر القديم — www.moussahamdi.com
+Comment=Free forum-style sticky notebook — www.moussahamdi.com
+Comment[ar]=المفكرة الذكية المجانية بواجهة المنتديات — www.moussahamdi.com
 Exec=moussahamdi-notebook
 Icon=moussahamdi-notebook
 Terminal=false
 Categories=Office;Utility;TextTools;
-Keywords=notes;sticky;notebook;arabic;moussahamdi;
+Keywords=notes;sticky;notebook;forum;arabic;moussahamdi;
 StartupNotify=true
 StartupWMClass=MOUSSAHAMDI Notebook

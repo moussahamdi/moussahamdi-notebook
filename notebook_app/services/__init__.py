@@ -1,1 +1,1 @@
-"""Service layer for standalone Smart Notebook application."""
+"""Service layer for MOUSSAHAMDI Notebook 1.1.0 Gold."""

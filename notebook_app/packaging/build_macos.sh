@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# macOS Universal App & DMG Builder — MOUSSAHAMDI Notebook 1.0.0 Gold (www.moussahamdi.com)
-# Produces:
-#   1. Native macOS Application Bundle: dist/MOUSSAHAMDI Notebook.app
-#   2. Drag-to-Applications Disk Image: release/MOUSSAHAMDI-Notebook-1.0.0-Gold-macOS-<arch>.dmg
+# macOS Universal App & DMG Builder — MOUSSAHAMDI Notebook 1.1.0 Gold (www.moussahamdi.com)
 set -euo pipefail
 
 PKG_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -10,7 +7,7 @@ APP_DIR="$(cd "${PKG_DIR}/.." && pwd)"
 DIST_DIR="${APP_DIR}/dist"
 BUILD_DIR="${APP_DIR}/build"
 RELEASE_DIR="${APP_DIR}/release"
-VERSION="1.0.0"
+VERSION="1.1.0"
 ARCH="$(uname -m)"
 
 mkdir -p "${RELEASE_DIR}"
@@ -46,11 +43,11 @@ rm -rf "${DMG_STAGE}"
 mkdir -p "${DMG_STAGE}"
 cp -R "${APP_BUNDLE}" "${DMG_STAGE}/"
 ln -s /Applications "${DMG_STAGE}/Applications"
-cp -f "${APP_DIR}/LICENSE.txt" "${DMG_STAGE}/LICENSE.txt"
+cp -f "${APP_DIR}/../LICENSE.txt" "${DMG_STAGE}/LICENSE.txt"
 
 DMG_OUT="${RELEASE_DIR}/MOUSSAHAMDI-Notebook-${VERSION}-Gold-macOS-${ARCH}.dmg"
 rm -f "${DMG_OUT}"
-hdiutil create -volname "MOUSSAHAMDI Notebook 1.0.0 Gold" \
+hdiutil create -volname "MOUSSAHAMDI Notebook 1.1.0 Gold" \
     -srcfolder "${DMG_STAGE}" \
     -ov -format UDZO \
     "${DMG_OUT}"

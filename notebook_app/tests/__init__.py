@@ -1,1 +1,1 @@
-"""Test suite for standalone Smart Notebook application."""
+"""Test suite for MOUSSAHAMDI Notebook 1.1.0 Gold."""

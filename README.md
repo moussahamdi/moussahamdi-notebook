@@ -1,26 +1,151 @@
-# MOUSSAHAMDI Notebook 1.0.0 Gold (Free Edition)
+# MOUSSAHAMDI Notebook 1.1.0 Gold
 
-**Official Website:** [www.moussahamdi.com](https://www.moussahamdi.com)  
-**Official Downloads:** [GitHub Releases](https://github.com/moussahamdi/moussahamdi-notebook/releases)  
-**License:** Freeware (Free Gold Edition — No ads, no telemetry, 100% local SQLite)
+**تطبيق ملاحظات مكتبي مجاني ومستقل بنظام المنتديات وواجهة عصرية (PySide6 + SQLite)**  
+**Official Website:** https://www.moussahamdi.com
 
-A fast, distraction-free sticky notebook sized like the classic Messenger window (`360 × 620 px`) for **Windows, Linux (all distributions), and macOS**.
+---
 
-## Features
-- **Classic Messenger Companion Window (`360 × 620 px`)** with Always-on-Top (`📌`) toggle and custom RTL/LTR title bar.
-- **Direct Sticky Notes (`2–250 words`)** without forced titles, live word counter, full word wrap, and zero horizontal scrollbars.
-- **Smart Organization**: Optional tags (empty = General Note), Pinned-first sorting, Private Hidden mode (`👁️`), instant search, and CSV/JSON export.
-- **12 WCAG High-Contrast Themes** (6 color schemes × Dark/Light) with sharp `0px` architectural corners.
-- **6 Languages**: English, Arabic (full RTL mirroring), French, Spanish, German, and Italian.
+## نظرة عامة | Overview
 
-## Downloads (`v1.0.0-gold`)
-- **Windows x64**: [Setup Wizard (.exe)](https://github.com/moussahamdi/moussahamdi-notebook/releases/download/v1.0.0-gold/MOUSSAHAMDI-Notebook-1.0.0-Gold-Setup-Windows-x64.exe) • [Portable ZIP](https://github.com/moussahamdi/moussahamdi-notebook/releases/download/v1.0.0-gold/MOUSSAHAMDI-Notebook-1.0.0-Gold-Windows-x64-Portable.zip)
-- **Linux (All Distros)**: [Universal .AppImage](https://github.com/moussahamdi/moussahamdi-notebook/releases/download/v1.0.0-gold/MOUSSAHAMDI-Notebook-1.0.0-Gold-Linux-x86_64.AppImage) • [.deb (Ubuntu/Debian/Mint)](https://github.com/moussahamdi/moussahamdi-notebook/releases/download/v1.0.0-gold/MOUSSAHAMDI-Notebook-1.0.0-Gold-Linux-amd64.deb) • [.rpm (Fedora/openSUSE)](https://github.com/moussahamdi/moussahamdi-notebook/releases/download/v1.0.0-gold/MOUSSAHAMDI-Notebook-1.0.0-Gold-Linux-x86_64.rpm) • [.tar.gz](https://github.com/moussahamdi/moussahamdi-notebook/releases/download/v1.0.0-gold/MOUSSAHAMDI-Notebook-1.0.0-Gold-Linux-x86_64.tar.gz)
-- **macOS**: [Apple Silicon (M1–M4) .dmg](https://github.com/moussahamdi/moussahamdi-notebook/releases/download/v1.0.0-gold/MOUSSAHAMDI-Notebook-1.0.0-Gold-macOS-arm64.dmg) • [Intel Mac .dmg](https://github.com/moussahamdi/moussahamdi-notebook/releases/download/v1.0.0-gold/MOUSSAHAMDI-Notebook-1.0.0-Gold-macOS-x86_64.dmg)
-- **Security Checksums**: [SHA256SUMS.txt](https://github.com/moussahamdi/moussahamdi-notebook/releases/download/v1.0.0-gold/SHA256SUMS.txt)
+**MOUSSAHAMDI Notebook 1.1.0 Gold** هو تطبيق سطح مكتب خفيف ومتعدد المنصات (`Windows`, `Linux`, `macOS`) لإدارة وتنظيم الملاحظات السريعة وفق **بنية المنتديات المتشعبة** (تصنيفات حاوية ← أقسام رئيسية وفرعية ← مواضيع/ملحوظات ← صفحة الملاحظة الكاملة مع التعليقات والصور).
 
-## Install via Python (`pip`)
+يدعم التطبيق **6 لغات** (`العربية RTL`، الإنجليزية، الفرنسية، الإسبانية، الألمانية، الإيطالية) و**12 مخطط ألوان عالي التباين (WCAG)** بتصميم هندسي حاد (`border-radius: 0px`) بدون أي اعتماد على الإنترنت.
+
+---
+
+## المزايا الرئيسية في الإصدار `1.1.0 Gold`
+
+### 1. الشريط العلوي الغامق بنمط فيسبوك ومقبض السحب
+- **إلغاء شريط العنوان التقليدي** واستبداله بشريط علوي غامق (`#18191A`) مدمج وأنيق.
+- **زر الرئيسية بشعار البرنامج `MOUSSAHAMDI`** على يمين شريط البحث في العربية (واليسار في اللغات اللاتينية) للرجوع الفوري للرئيسية.
+- **مقبض اليد (`✋`)** بين شعار `MOUSSAHAMDI` وشريط البحث لسحب وتحريك النافذة بسلاسة.
+- **زر الإغلاق (`✕`) فقط** في نهاية شريط البحث.
+
+### 2. الغلاف العلوي القابل للتخصيص
+- **غلاف افتراضي هندسي** أنيق بدون شعار أو نصوص مزعجة.
+- **6 أغلفة جاهزة** عالية الدقة تُرسم محليًا بدون إنترنت (`زمرد وذهب`، `أفق أزرق`، `غروب ذهبي`، `زيتون هادئ`، `ليل ملكي`، `هندسي داكن`).
+- **اختيار صورة غلاف مخصصة** من جهاز المستخدم تُحفظ تلقائيًا داخل مجلد البيانات `<data_dir>/covers/`.
+
+### 3. مسار التصفح التفاعلي (Clickable Breadcrumb)
+- شريط مسار مستقل وموسّط أسفل الغلاف مباشرة (`الرئيسية / التصنيف / القسم / الملاحظة`).
+- كل عنصر في المسار هو **رابط قابل للنقر** للعودة المباشرة إلى أي مستوى أو قسم أتيت منه.
+
+### 4. بنية المنتديات المتشعبة والمرنة
+- **صناديق تصنيفات منتدى (`ForumCategoryBox`)** تحتوي بصريًا بداخلها على أقسام الملاحظات التابعة لها.
+- **حرية كاملة في الترتيب والتعديل:** لا توجد أقسام مقفلة أو إجبارية الترتيب؛ كل قسم قابل للتعديل وإعادة الترتيب، مع ضمان ارتباط كل ملحوظة بقسم ملاحظات واحد على الأقل (`accepts_notes = True`).
+- **التنقّل بالضغط المفرد** على أي تصنيف أو قسم أو ملحوظة.
+
+### 5. قائمة المواضيع (25 كلمة) ← صفحة الملاحظة الكاملة والتعليقات
+- داخل صفحة القسم تُعرض الملاحظات كعناوين مواضيع المنتديات: **أول 25 كلمة فقط** من الملاحظة و**دون إظهار الصور** في القائمة.
+- **الملاحظات المثبّتة (`📌`)** تظهر في مقدمة كل قسم مع تصفية مخصصة داخل القسم (`الكل` / `العامة` / `المثبّتة`)، وتقسيم الصفحات (`Pagination`) بعدد قابل للتخصيص (`3 / 5 / 10 / 20`).
+- عند الضغط على أي ملحوظة تنتقل إلى **صفحة الملاحظة الكاملة** التي تعرض:
+  - النص الكامل للملحوظة (2 إلى 250 كلمة، مع محرر المنتدى واختيار الأيقونات).
+  - الصور المرفقة (حتى صورتين لكل ملحوظة) محفوظة داخل `<data_dir>/images/` مع وصفها.
+  - قسم **التعليقات** المدمج أسفل الملاحظة مع نموذج إضافة تعليق مباشر.
+
+### 6. محرك البحث النصي وبحث الصور (نمط Google Images)
+- **البحث النصي (`🔍`):** يعرض جميع الملاحظات المطابقة بالأسلوب الكلاسيكي مرتّبة من **الأحدث إلى الأقدم** مع الانتقال المباشر لصفحة الملاحظة.
+- **بحث الصور (`🖼️ صور` بجانب شريط البحث):** يعرض الصور المصغّرة في شبكة **صورتين في كل صف** مع **وصف من 5 كلمات** يكتبه المستخدم تحت كل صورة، والضغط على الصورة يفتح بطاقة معاينة فورية وزر الانتقال لملاحظتها.
+
+### 7. الإحصائيات وشريط الإعدادات السفلي
+- شريط **إحصائيات شاملة** يعرض: الأقسام، التصنيفات، الملاحظات، المثبّتة، العامة، التعليقات، والصفحات.
+- أسفل شريط الإحصائيات مباشرة يقع **شريط الإعدادات السفلي**: اختيار مخطط الألوان (6 مخططات)، التبديل بين الوضع النهاري/الليلي، اختيار اللغة (6 لغات)، تصدير الملاحظات مع ملفات الصور (`JSON`/`CSV`)، ونافذة حول البرنامج.
+
+### 8. الترقية التلقائية الآمنة لقاعدة البيانات
+- عند تشغيل الإصدار `1.1.0 Gold` على قاعدة بيانات قديمة، يتم ترقية الجداول تلقائيًا (`_migrate_schema`) بإضافة الأعمدة الجديدة (`section_id`, `icon`, `caption`, ...) دون فقدان أي ملاحظات سابقة.
+
+---
+
+## التثبيت والتشغيل | Installation & Running
+
+### المتطلبات
+- Python `3.10` أو أحدث
+- الاعتماديات في [requirements.txt](requirements.txt):
+  ```bash
+  pip install -r requirements.txt
+  ```
+
+### تشغيل التطبيق
 ```bash
-pip install .
-moussahamdi-notebook
+python notebook_app/run.py
 ```
+
+#### خيارات سطر الأوامر (CLI Options)
+```bash
+# تحديد اللغة والوضع ومخطط الألوان
+python notebook_app/run.py --lang ar --theme dark --scheme emerald
+
+# تحديد مسار مخصص لقاعدة البيانات
+python notebook_app/run.py --db "/path/to/notebook.db"
+
+# التشغيل دون إضافة بيانات افتراضية لقاعدة فارغة
+python notebook_app/run.py --no-seed
+```
+- `--lang`: `ar`, `en`, `fr`, `es`, `de`, `it`
+- `--theme`: `light`, `dark`
+- `--scheme`: `emerald`, `forest`, `ocean`, `harvest`, `terracotta`, `royal`
+
+### اختصارات لوحة المفاتيح
+| الاختصار | الوظيفة |
+|---|---|
+| `Ctrl+N` | إضافة ملحوظة جديدة |
+| `Ctrl+F` | فتح نافذة البحث |
+| `Ctrl+Enter` | حفظ الملاحظة داخل المحرر |
+
+---
+
+## مسار حفظ البيانات | Data Storage
+
+تُحفظ قاعدة البيانات والصور والأغلفة محليًا لكل مستخدم:
+- **Windows:** `%APPDATA%\MOUSSAHAMDI\Notebook\`
+- **macOS:** `~/Library/Application Support/MOUSSAHAMDI Notebook/`
+- **Linux:** `~/.local/share/moussahamdi-notebook/`
+
+ويحتوي مجلد البيانات على:
+- `notebook.db` — قاعدة بيانات SQLite (بوضع WAL)
+- `images/` — الصور المرفقة بالملاحظات
+- `covers/` — صور الأغلفة المخصصة للمستخدم
+
+*(يمكن تخصيص المسار بمتغير البيئة `MOUSSAHAMDI_NOTEBOOK_DATA_DIR`.)*
+
+---
+
+## تشغيل الاختبارات الآلية | Automated Tests
+
+```bash
+python notebook_app/tests/test_notebook_app.py
+```
+يتحقق ملف الاختبارات من:
+- قواعد قاعدة البيانات وطبقة الخدمات (الأقسام، الملاحظات، التعليقات، الصور، التصدير، التصفح، الأغلفة).
+- الواجهة الكاملة (الشريط العلوي الغامق، شعار `MOUSSAHAMDI`، مقبض اليد `✋`، الغلاف، المسار التفاعلي، قائمة الـ 25 كلمة بدون صور، صفحة الملاحظة الكاملة، بحث الصور بـ 5 كلمات وصورتين في الصف، جميع اللغات الـ 6 والثيمات الـ 12 بدون `border-radius`).
+
+---
+
+## البناء والتغليف | Building Releases
+
+### Windows (`.exe` Setup + Portable `.zip`)
+```powershell
+pip install pyinstaller pillow
+.\notebook_app\packaging\build_windows.ps1
+```
+
+### Linux (`.AppImage`, `.deb`, `.rpm`, `.tar.gz`)
+```bash
+pip install pyinstaller pillow
+chmod +x notebook_app/packaging/build_linux.sh notebook_app/packaging/install_linux.sh
+./notebook_app/packaging/build_linux.sh
+```
+
+### macOS (`.app` + `.dmg`)
+```bash
+pip install pyinstaller pillow
+chmod +x notebook_app/packaging/build_macos.sh
+./notebook_app/packaging/build_macos.sh
+```
+
+---
+
+## التوثيق الإضافي
+- سجل التعديلات الكامل: [CHANGELOG.md](CHANGELOG.md)
+- هيكل المشروع وتوزيع الملفات: [PROJECT_STRUCTURE_v1.1.0.md](PROJECT_STRUCTURE_v1.1.0.md)
+- الترخيص: [LICENSE.txt](LICENSE.txt)

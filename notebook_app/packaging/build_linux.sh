@@ -1,10 +1,5 @@
 #!/usr/bin/env bash
-# Universal Linux Release Builder — MOUSSAHAMDI Notebook 1.0.0 Gold (www.moussahamdi.com)
-# Produces installers for ALL Linux distributions:
-#   1. Portable .tar.gz with one-click install_linux.sh (Arch, Gentoo, Alpine, any distro)
-#   2. .deb package (Ubuntu, Debian, Linux Mint, Pop!_OS, Kali, Zorin, Elementary)
-#   3. .rpm package (Fedora, RHEL, Rocky, AlmaLinux, openSUSE) via rpmbuild
-#   4. .AppImage (100% distro-independent single executable file) via appimagetool
+# Universal Linux Release Builder — MOUSSAHAMDI Notebook 1.1.0 Gold (www.moussahamdi.com)
 set -euo pipefail
 
 PKG_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -12,7 +7,7 @@ APP_DIR="$(cd "${PKG_DIR}/.." && pwd)"
 DIST_DIR="${APP_DIR}/dist"
 BUILD_DIR="${APP_DIR}/build"
 RELEASE_DIR="${APP_DIR}/release"
-VERSION="1.0.0"
+VERSION="1.1.0"
 ARCH="$(uname -m)"
 DEB_ARCH="amd64"
 [ "${ARCH}" = "aarch64" ] && DEB_ARCH="arm64"
@@ -60,9 +55,9 @@ Priority: optional
 Architecture: ${DEB_ARCH}
 Maintainer: Moussa Hamdi <https://www.moussahamdi.com>
 Homepage: https://www.moussahamdi.com
-Description: MOUSSAHAMDI Notebook 1.0.0 Gold — Free Classic-Messenger Sticky Notebook
- Lightweight standalone sticky-note application with 2..250 word direct notes,
- tags, pinning, hidden notes, 6 languages (Arabic RTL + LTR) and 12 WCAG themes.
+Description: MOUSSAHAMDI Notebook 1.1.0 Gold — Free Forum-Style Sticky Notebook
+ Lightweight standalone forum-style sticky-note application with 2..250 word direct notes,
+ categories, sections, replies, image attachments & search engine, 6 languages and 12 WCAG themes.
 EOF
     DEB_OUT="${RELEASE_DIR}/MOUSSAHAMDI-Notebook-${VERSION}-Gold-Linux-${DEB_ARCH}.deb"
     dpkg-deb --build --root-owner-group "${DEB_ROOT}" "${DEB_OUT}"
@@ -78,13 +73,13 @@ if command -v rpmbuild >/dev/null 2>&1; then
 Name:           moussahamdi-notebook
 Version:        ${VERSION}
 Release:        1%{?dist}
-Summary:        MOUSSAHAMDI Notebook 1.0.0 Gold — Free Sticky Notebook
+Summary:        MOUSSAHAMDI Notebook 1.1.0 Gold — Free Sticky Notebook
 License:        Freeware
 URL:            https://www.moussahamdi.com
 AutoReqProv:    no
 
 %description
-MOUSSAHAMDI Notebook 1.0.0 Gold — Lightweight classic-Messenger sticky notebook from www.moussahamdi.com.
+MOUSSAHAMDI Notebook 1.1.0 Gold — Lightweight forum-style sticky notebook from www.moussahamdi.com.
 
 %install
 mkdir -p %{buildroot}/opt/moussahamdi-notebook %{buildroot}/usr/bin %{buildroot}/usr/share/applications %{buildroot}/usr/share/icons/hicolor/512x512/apps

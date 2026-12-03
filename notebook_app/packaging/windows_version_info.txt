@@ -1,9 +1,9 @@
 # UTF-8
-# Windows PE Version Resource for MOUSSAHAMDI Notebook 1.0.0 Gold
+# Windows PE Version Resource for MOUSSAHAMDI Notebook 1.1.0 Gold
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(1, 0, 0, 0),
-    prodvers=(1, 0, 0, 0),
+    filevers=(1, 1, 0, 0),
+    prodvers=(1, 1, 0, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -17,13 +17,13 @@ VSVersionInfo(
       StringTable(
         '040904B0',
         [StringStruct('CompanyName', 'MOUSSAHAMDI (www.moussahamdi.com)'),
-        StringStruct('FileDescription', 'MOUSSAHAMDI Notebook 1.0.0 Gold — Free Sticky Notebook'),
-        StringStruct('FileVersion', '1.0.0.0'),
+        StringStruct('FileDescription', 'MOUSSAHAMDI Notebook 1.1.0 Gold — Free Forum-Style Sticky Notebook'),
+        StringStruct('FileVersion', '1.1.0.0'),
         StringStruct('InternalName', 'MOUSSAHAMDI_Notebook'),
         StringStruct('LegalCopyright', 'Copyright (c) Moussa Hamdi — www.moussahamdi.com'),
         StringStruct('OriginalFilename', 'MOUSSAHAMDI-Notebook.exe'),
-        StringStruct('ProductName', 'MOUSSAHAMDI Notebook 1.0.0 Gold'),
-        StringStruct('ProductVersion', '1.0.0 Gold')])
+        StringStruct('ProductName', 'MOUSSAHAMDI Notebook 1.1.0 Gold'),
+        StringStruct('ProductVersion', '1.1.0 Gold')])
       ]),
     VarFileInfo([VarStruct('Translation', [1033, 1200])])
   ]

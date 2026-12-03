@@ -1,7 +1,6 @@
 """
-Standalone Smart Notebook — Sharp Zero-Radius Multi-Scheme Theme Engine (`core/theme.py`)
-Exact same WCAG-verified 12-palette design system (6 Color Schemes × Light/Dark) and
-architectural zero-radius (`0px`) sticky-note styling!
+MOUSSAHAMDI Notebook 1.1.0 Gold — Sharp Zero-Radius Multi-Scheme Theme Engine (`core/theme.py`)
+12 WCAG-verified palettes (6 Color Schemes × Light/Dark) with strict `0px` corners.
 """
 
 from __future__ import annotations
@@ -260,7 +259,6 @@ def build_qss(theme: str = "light", rtl: bool = True, scheme: str = "emerald") -
         background-color: transparent;
         color: {p.text_primary};
     }}
-    /* Custom Classic-Messenger Frameless Title Bar */
     QFrame#WindowTitleBar {{
         background-color: {p.accent};
         border-bottom: 1px solid {p.accent_hover};
@@ -310,7 +308,6 @@ def build_qss(theme: str = "light", rtl: bool = True, scheme: str = "emerald") -
         background-color: {p.danger};
         color: #FFFFFF;
     }}
-    /* Messenger Compact Control Strip */
     QFrame#ControlStrip {{
         background-color: {p.bg_surface};
         border-bottom: 1px solid {p.border};
@@ -331,7 +328,6 @@ def build_qss(theme: str = "light", rtl: bool = True, scheme: str = "emerald") -
         font-size: 11px;
         font-weight: 700;
     }}
-    /* Primary, Secondary, Danger & Chip Buttons */
     QPushButton {{
         background-color: {p.accent};
         color: {p.accent_fg};
@@ -391,7 +387,6 @@ def build_qss(theme: str = "light", rtl: bool = True, scheme: str = "emerald") -
         border: 1px solid {p.accent};
         font-weight: 800;
     }}
-    /* Inputs, TextEdit, ComboBox, CheckBox */
     QLineEdit, QTextEdit, QComboBox {{
         background-color: {p.bg_input};
         color: {p.text_primary};
@@ -426,7 +421,6 @@ def build_qss(theme: str = "light", rtl: bool = True, scheme: str = "emerald") -
         font-weight: 600;
         color: {p.text_primary};
     }}
-    /* Sticky Note Cards */
     QFrame#StickyNoteCard {{
         background-color: {sticky_bg};
         border: 1px solid {sticky_border};
@@ -441,6 +435,228 @@ def build_qss(theme: str = "light", rtl: bool = True, scheme: str = "emerald") -
         background-color: {sticky_hid_bg};
         border: 1px dashed {p.text_muted};
         border-top: 3px solid {p.text_muted};
+    }}
+    QFrame#FbTopBar {{
+        background-color: #18191A;
+        border-bottom: 2px solid {p.accent};
+        border-radius: 0px;
+    }}
+    QPushButton#BrandLogoBtn {{
+        background-color: transparent;
+        color: #FFFFFF;
+        border: none;
+        border-radius: 0px;
+        padding: 3px 6px;
+        font-size: 13px;
+        font-weight: 900;
+        letter-spacing: 0.7px;
+    }}
+    QPushButton#BrandLogoBtn:hover {{
+        color: {p.accent};
+        background-color: #242526;
+    }}
+    QLabel#FbDragHandle {{
+        background-color: #2B2C2E;
+        color: #F0F2F5;
+        border: 1px solid #4E4F50;
+        border-radius: 0px;
+        padding: 0px 4px;
+        font-size: 13px;
+    }}
+    QLabel#FbDragHandle:hover {{
+        background-color: {p.accent};
+        color: {p.accent_fg};
+        border-color: {p.accent};
+    }}
+    QLineEdit#FbSearchInput {{
+        background-color: #3A3B3C;
+        color: #F0F2F5;
+        border: 1px solid #4E4F50;
+        border-radius: 0px;
+        padding: 4px 8px;
+        font-size: 11.5px;
+    }}
+    QLineEdit#FbSearchInput:focus {{
+        border: 1px solid {p.accent};
+        background-color: #2C2D2E;
+    }}
+    QPushButton#FbBarBtn {{
+        background-color: #3A3B3C;
+        color: #F0F2F5;
+        border: 1px solid #4E4F50;
+        border-radius: 0px;
+        padding: 3px 7px;
+        font-size: 11px;
+        font-weight: 700;
+    }}
+    QPushButton#FbBarBtn:hover {{
+        background-color: {p.accent};
+        color: {p.accent_fg};
+        border-color: {p.accent};
+    }}
+    QPushButton#FbCloseBtn {{
+        background-color: #2B2C2E;
+        color: #F0F2F5;
+        border: 1px solid #4E4F50;
+        border-radius: 0px;
+        padding: 2px 6px;
+        font-size: 12px;
+        font-weight: 900;
+    }}
+    QPushButton#FbCloseBtn:hover {{
+        background-color: #E11D48;
+        color: #FFFFFF;
+        border-color: #E11D48;
+    }}
+    QFrame#NoteDetailCard {{
+        background-color: {p.bg_surface};
+        border: 1px solid {bstrong};
+        border-top: 3px solid {p.accent};
+        border-radius: 0px;
+    }}
+    QFrame#CommentCard {{
+        background-color: {p.bg_surface_alt};
+        border: 1px solid {p.border};
+        border-radius: 0px;
+    }}
+    QFrame#CoverBanner {{
+        background-color: {p.bg_surface_alt};
+        border-bottom: 2px solid {p.accent};
+        border-radius: 0px;
+    }}
+    QPushButton#CoverEditBtn {{
+        background-color: {p.bg_surface};
+        color: {p.text_primary};
+        border: 1px solid {bstrong};
+        border-radius: 0px;
+        padding: 3px 8px;
+        font-size: 10.5px;
+        font-weight: 800;
+    }}
+    QPushButton#CoverEditBtn:hover {{
+        background-color: {p.accent};
+        color: {p.accent_fg};
+    }}
+    QFrame#BreadcrumbCenterBar {{
+        background-color: {p.bg_surface_alt};
+        border-bottom: 1px solid {p.border};
+        border-radius: 0px;
+    }}
+    QLabel#BreadcrumbCenterText {{
+        color: {p.text_primary};
+        font-size: 11.5px;
+        font-weight: 800;
+        background: transparent;
+    }}
+    QFrame#BottomSettingsBar {{
+        background-color: {p.bg_surface};
+        border-top: 1px solid {p.border};
+        border-radius: 0px;
+    }}
+    QFrame#GoogleImageTile {{
+        background-color: {p.bg_surface};
+        border: 1px solid {p.border};
+        border-radius: 0px;
+    }}
+    QFrame#GoogleImageTile:hover {{
+        background-color: {p.bg_hover};
+        border: 2px solid {p.accent};
+    }}
+    QFrame#GoogleImageTile[selected="true"] {{
+        background-color: {p.accent_soft};
+        border: 2px solid {p.accent};
+    }}
+    QFrame#GoogleImagePreview {{
+        background-color: {p.bg_surface_alt};
+        border: 1px solid {bstrong};
+        border-top: 3px solid {p.accent};
+        border-radius: 0px;
+    }}
+    QFrame#ForumCategoryBox {{
+        background-color: {p.bg_surface_alt};
+        border: 1px solid {bstrong};
+        border-radius: 0px;
+    }}
+    QFrame#ForumCategoryHeader {{
+        background-color: {p.accent};
+        border: none;
+        border-bottom: 2px solid {p.accent_hover};
+        border-radius: 0px;
+    }}
+    QLabel#CategoryHeaderTitle {{
+        color: {p.accent_fg};
+        font-size: 13px;
+        font-weight: 800;
+        background: transparent;
+    }}
+    QLabel#CategoryHeaderDesc {{
+        color: {p.accent_fg};
+        font-size: 10.5px;
+        font-weight: 500;
+        background: transparent;
+    }}
+    QLabel#CategoryHeaderBadge {{
+        background-color: {p.accent_hover};
+        color: {p.accent_fg};
+        border: 1px solid {p.accent_fg};
+        border-radius: 0px;
+        padding: 1px 5px;
+        font-size: 9.5px;
+        font-weight: 700;
+    }}
+    QPushButton#CategoryHeaderBtn {{
+        background-color: {p.bg_surface};
+        color: {p.text_primary};
+        border: 1px solid {p.border};
+        border-radius: 0px;
+        padding: 2px 7px;
+        font-size: 10.5px;
+        font-weight: 700;
+    }}
+    QPushButton#CategoryHeaderBtn:hover {{
+        background-color: {p.bg_hover};
+    }}
+    QFrame#ForumSectionCard {{
+        background-color: {p.bg_surface};
+        border: 1px solid {bstrong};
+        border-top: 3px solid {p.accent};
+        border-radius: 0px;
+    }}
+    QFrame#ForumSectionCard:hover {{
+        background-color: {p.bg_hover};
+        border: 1px solid {p.accent};
+        border-top: 3px solid {p.accent_hover};
+    }}
+    QFrame#ForumSectionCard[in_category="true"] {{
+        border-top: 1px solid {p.border};
+        border-left: 3px solid {p.accent};
+        border-right: 3px solid {p.accent};
+    }}
+    QFrame#ForumSectionCard[category_only="true"] {{
+        background-color: {p.bg_surface_alt};
+        border: 1px solid {p.border};
+        border-top: 3px solid {p.warning};
+        border-radius: 0px;
+    }}
+    QLabel#SectionTitle {{
+        color: {p.text_primary};
+        font-size: 13px;
+        font-weight: 800;
+    }}
+    QLabel#SectionDesc {{
+        color: {p.text_secondary};
+        font-size: 11px;
+        font-weight: 500;
+    }}
+    QLabel#LatestNoteExcerpt {{
+        color: {p.text_primary};
+        font-size: 11px;
+        font-weight: 600;
+    }}
+    QLabel#LatestNoteDate {{
+        color: {p.text_muted};
+        font-size: 10px;
+        font-weight: 700;
     }}
     QLabel#StickyBody {{
         color: {p.text_primary};
@@ -470,7 +686,6 @@ def build_qss(theme: str = "light", rtl: bool = True, scheme: str = "emerald") -
     QLabel#WordCounter[valid="false"] {{
         color: {p.danger};
     }}
-    /* Slim Modern Scrollbar (Vertical ONLY) */
     QScrollArea {{
         background-color: transparent;
         border: none;

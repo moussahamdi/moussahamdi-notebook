@@ -1,6 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
 """
-Unified Cross-Platform PyInstaller Spec for MOUSSAHAMDI Notebook 1.0.0 Gold
+Unified Cross-Platform PyInstaller Spec for MOUSSAHAMDI Notebook 1.1.0 Gold
 Supports Windows (.exe), Linux (ELF), and macOS (.app bundle).
 """
 
@@ -18,7 +18,7 @@ datas = [
     (str(APP_DIR / "assets" / "icon.png"), "notebook_app/assets"),
     (str(APP_DIR / "assets" / "icon.ico"), "notebook_app/assets"),
     (str(APP_DIR / "assets" / "icon.svg"), "notebook_app/assets"),
-    (str(APP_DIR / "LICENSE.txt"), "."),
+    (str(REPO_ROOT / "LICENSE.txt"), "."),
 ]
 
 hiddenimports = [
@@ -31,11 +31,11 @@ hiddenimports = [
     "notebook_app.services.note_service",
     "notebook_app.ui.title_bar",
     "notebook_app.ui.note_dialog",
+    "notebook_app.ui.search_dialog",
     "notebook_app.ui.about_dialog",
     "notebook_app.ui.main_window",
 ]
 
-# Exclude heavy unrelated PySide6 modules (WebEngine, 3D, Multimedia, Quick, Pdf) to keep installer compact & fast!
 excludes = [
     "PySide6.QtWebEngineCore",
     "PySide6.QtWebEngineWidgets",
@@ -133,12 +133,12 @@ if is_mac:
         name="MOUSSAHAMDI Notebook.app",
         icon=icon_file,
         bundle_identifier="com.moussahamdi.notebook",
-        version="1.0.0",
+        version="1.1.0",
         info_plist={
             "CFBundleDisplayName": "MOUSSAHAMDI Notebook",
             "CFBundleName": "MOUSSAHAMDI Notebook",
-            "CFBundleShortVersionString": "1.0.0",
-            "CFBundleVersion": "1.0.0 Gold",
+            "CFBundleShortVersionString": "1.1.0",
+            "CFBundleVersion": "1.1.0 Gold",
             "NSHumanReadableCopyright": "Copyright (c) Moussa Hamdi — www.moussahamdi.com",
             "NSHighResolutionCapable": True,
         },

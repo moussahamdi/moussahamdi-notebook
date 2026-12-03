@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Universal One-Click User Installer for ANY Linux distribution (Ubuntu, Debian, Fedora, Arch, Mint, openSUSE...)
+# Universal One-Click User Installer for ANY Linux distribution
 set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -9,7 +9,7 @@ APPS_DIR="${HOME}/.local/share/applications"
 ICONS_DIR="${HOME}/.local/share/icons/hicolor/512x512/apps"
 
 echo "============================================================"
-echo "  MOUSSAHAMDI Notebook 1.0.0 Gold — Universal Linux Installer"
+echo "  MOUSSAHAMDI Notebook 1.1.0 Gold — Universal Linux Installer"
 echo "  Official Website: https://www.moussahamdi.com"
 echo "============================================================"
 
@@ -28,9 +28,9 @@ cat > "${APPS_DIR}/moussahamdi-notebook.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=MOUSSAHAMDI Notebook 1.0.0 Gold
-Name[ar]=مفكرة MOUSSAHAMDI 1.0.0 Gold
-Comment=Free classic-Messenger sticky notebook — www.moussahamdi.com
+Name=MOUSSAHAMDI Notebook 1.1.0 Gold
+Name[ar]=مفكرة MOUSSAHAMDI 1.1.0 Gold
+Comment=Free forum-style sticky notebook — www.moussahamdi.com
 Exec=${INSTALL_DIR}/MOUSSAHAMDI-Notebook
 Icon=moussahamdi-notebook
 Terminal=false

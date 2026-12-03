@@ -1,9 +1,5 @@
 """
-Standalone Smart Notebook — Classic Messenger RTL/LTR Custom Window Title Bar (`ui/title_bar.py`)
-Supports:
-  - True Arabic RTL (Title RIGHT -> Controls LEFT) and LTR mirroring (Title LEFT -> Controls RIGHT).
-  - Always-on-Top (`📌`) toggle button for classic Messenger companion behavior.
-  - Native Windows drag & Aero Snap via `windowHandle().startSystemMove()`, plus double-click maximize.
+MOUSSAHAMDI Notebook 1.1.0 Gold — Classic RTL/LTR Custom Window Title Bar (`ui/title_bar.py`)
 """
 
 from __future__ import annotations
@@ -14,7 +10,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QWidget
 
 
 class MessengerTitleBar(QFrame):
-    """Colored classic-Messenger header bar with RTL/LTR mirroring & Always-on-Top toggle."""
+    """Colored header bar with RTL/LTR mirroring & Always-on-Top toggle."""
 
     ontop_toggled = Signal(bool)
 

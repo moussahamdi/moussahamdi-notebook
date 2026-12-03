@@ -1,1 +1,1 @@
-"""Core package for standalone Notebook application."""
+"""Core package for MOUSSAHAMDI Notebook 1.1.0 Gold."""

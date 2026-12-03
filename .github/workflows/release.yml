@@ -1,4 +1,4 @@
-name: Build & Release MOUSSAHAMDI Notebook 1.0.0 Gold
+name: Build & Release MOUSSAHAMDI Notebook 1.1.0 Gold
 
 on:
   push:
@@ -114,9 +114,9 @@ jobs:
           sha256sum * > SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
-          name: MOUSSAHAMDI Notebook 1.0.0 Gold
+          name: MOUSSAHAMDI Notebook 1.1.0 Gold
           body: |
-            ## MOUSSAHAMDI Notebook 1.0.0 Gold (Free Edition)
+            ## MOUSSAHAMDI Notebook 1.1.0 Gold (Free Edition)
             Official Website: https://www.moussahamdi.com
 
             ### Verified Official Downloads

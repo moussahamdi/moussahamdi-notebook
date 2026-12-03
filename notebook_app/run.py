@@ -1,11 +1,6 @@
 """
-MOUSSAHAMDI Notebook 1.0.0 Gold — Application Entry Point (`notebook_app/run.py`)
+MOUSSAHAMDI Notebook 1.1.0 Gold — Application Entry Point (`notebook_app/run.py`)
 Official Website: https://www.moussahamdi.com (Free Gold Edition)
-
-Run from source:
-    python -m notebook_app.run
-or:
-    python notebook_app/run.py --lang ar --theme light --scheme emerald
 """
 
 from __future__ import annotations
@@ -15,7 +10,6 @@ import ctypes
 import sys
 from pathlib import Path
 
-# Support launching directly via `python notebook_app/run.py`
 if not getattr(sys, "frozen", False):
     _ROOT = Path(__file__).resolve().parent.parent
     if str(_ROOT) not in sys.path:
@@ -39,7 +33,7 @@ from notebook_app.ui.main_window import NotebookMessengerWindow
 def _configure_windows_app_id() -> None:
     if sys.platform == "win32":
         try:
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("com.moussahamdi.notebook.1.0.0")
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("com.moussahamdi.notebook.1.1.0")
         except Exception:
             pass
 

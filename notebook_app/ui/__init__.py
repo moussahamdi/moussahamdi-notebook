@@ -1,1 +1,1 @@
-"""PySide6 UI package for standalone Smart Notebook application."""
+"""PySide6 UI package for MOUSSAHAMDI Notebook 1.1.0 Gold."""

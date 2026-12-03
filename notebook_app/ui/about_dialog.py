@@ -1,7 +1,5 @@
 """
-MOUSSAHAMDI Notebook 1.0.0 Gold — Zero-Radius About Dialog (`ui/about_dialog.py`)
-Displays official Gold release branding, Freeware license, clickable www.moussahamdi.com link,
-and direct access to the local SQLite database folder.
+MOUSSAHAMDI Notebook 1.1.0 Gold — Zero-Radius About Dialog (`ui/about_dialog.py`)
 """
 
 from __future__ import annotations
@@ -33,7 +31,7 @@ from notebook_app.ui.title_bar import MessengerTitleBar
 
 
 class AboutDialog(QDialog):
-    """Sharp-cornered About window for MOUSSAHAMDI Notebook 1.0.0 Gold."""
+    """Sharp-cornered About window for MOUSSAHAMDI Notebook 1.1.0 Gold."""
 
     def __init__(
         self,
@@ -48,7 +46,7 @@ class AboutDialog(QDialog):
         self.db_path = db_path
         self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
         self.setModal(True)
-        self.resize(350, 355)
+        self.resize(360, 365)
         self.setMinimumSize(320, 320)
 
         direction = Qt.RightToLeft if i18n.is_rtl else Qt.LeftToRight
@@ -66,7 +64,7 @@ class AboutDialog(QDialog):
         slay.setSpacing(0)
 
         tb = MessengerTitleBar(self, show_max_min=False, show_ontop=False, parent=shell)
-        tb.set_title(i18n.t("about_title"), badge="1.0.0 Gold")
+        tb.set_title(i18n.t("about_title"), badge="1.1.0 Gold")
         tb.apply_direction(i18n.is_rtl, close_tip=i18n.t("win_close"))
         slay.addWidget(tb)
 
@@ -74,7 +72,6 @@ class AboutDialog(QDialog):
         body.setContentsMargins(16, 14, 16, 14)
         body.setSpacing(9)
 
-        # App Icon + Title Header
         hdr = QHBoxLayout()
         hdr.setSpacing(12)
         icon_lbl = QLabel()
@@ -106,13 +103,11 @@ class AboutDialog(QDialog):
         desc.setStyleSheet("font-size: 12px;")
         body.addWidget(desc)
 
-        # Official Website Link Button
         btn_web = QPushButton(f"🌐  {__website_display__}")
         btn_web.setCursor(Qt.PointingHandCursor)
         btn_web.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(__website__)))
         body.addWidget(btn_web)
 
-        # Data Directory Info + Open Folder Button
         data_box = QFrame()
         data_box.setObjectName("StickyNoteCard")
         dl = QVBoxLayout(data_box)
