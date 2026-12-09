@@ -1,6 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
 """
-Unified Cross-Platform PyInstaller Spec for MOUSSAHAMDI Notebook 1.1.0 Gold
+Unified Cross-Platform PyInstaller Spec for MOUSSAHAMDI Notebook 1.3.0 Gold
 Supports Windows (.exe), Linux (ELF), and macOS (.app bundle).
 """
 
@@ -25,15 +25,40 @@ hiddenimports = [
     "sqlalchemy.dialects.sqlite",
     "sqlalchemy.sql.default_comparator",
     "notebook_app",
+    "notebook_app.run",
+    "notebook_app.core",
+    "notebook_app.core.config",
     "notebook_app.core.database",
     "notebook_app.core.i18n",
     "notebook_app.core.theme",
+    "notebook_app.models",
+    "notebook_app.models.base",
+    "notebook_app.models.core_models",
+    "notebook_app.models.compound_models",
+    "notebook_app.models.specialized_models",
+    "notebook_app.services",
+    "notebook_app.services.currency_service",
     "notebook_app.services.note_service",
-    "notebook_app.ui.title_bar",
-    "notebook_app.ui.note_dialog",
-    "notebook_app.ui.search_dialog",
-    "notebook_app.ui.about_dialog",
-    "notebook_app.ui.main_window",
+    "notebook_app.services.unit_service",
+    "notebook_app.services.validators",
+    "notebook_app.services.weather_service",
+    "notebook_app.ui",
+    "notebook_app.ui.components",
+    "notebook_app.ui.components.sketch_canvas",
+    "notebook_app.ui.components.splash_screen",
+    "notebook_app.ui.components.title_bar",
+    "notebook_app.ui.components.widgets",
+    "notebook_app.ui.dialogs",
+    "notebook_app.ui.dialogs.about_dialog",
+    "notebook_app.ui.dialogs.calendar_dialog",
+    "notebook_app.ui.dialogs.command_palette",
+    "notebook_app.ui.dialogs.currency_dialog",
+    "notebook_app.ui.dialogs.map_picker_dialog",
+    "notebook_app.ui.dialogs.note_dialog",
+    "notebook_app.ui.dialogs.search_dialog",
+    "notebook_app.ui.dialogs.unit_converter_dialog",
+    "notebook_app.ui.views",
+    "notebook_app.ui.views.main_window",
 ]
 
 excludes = [
@@ -133,12 +158,12 @@ if is_mac:
         name="MOUSSAHAMDI Notebook.app",
         icon=icon_file,
         bundle_identifier="com.moussahamdi.notebook",
-        version="1.1.0",
+        version="1.3.0",
         info_plist={
             "CFBundleDisplayName": "MOUSSAHAMDI Notebook",
             "CFBundleName": "MOUSSAHAMDI Notebook",
-            "CFBundleShortVersionString": "1.1.0",
-            "CFBundleVersion": "1.1.0 Gold",
+            "CFBundleShortVersionString": "1.3.0",
+            "CFBundleVersion": "1.3.0 Gold",
             "NSHumanReadableCopyright": "Copyright (c) Moussa Hamdi — www.moussahamdi.com",
             "NSHighResolutionCapable": True,
         },

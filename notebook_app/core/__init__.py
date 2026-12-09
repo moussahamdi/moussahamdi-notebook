@@ -1,1 +1,1 @@
-"""Core package for MOUSSAHAMDI Notebook 1.1.0 Gold."""
+"""Core infrastructure: configuration, database, i18n, and design system."""

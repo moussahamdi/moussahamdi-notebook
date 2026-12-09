@@ -1,9 +1,9 @@
-; Inno Setup Script — MOUSSAHAMDI Notebook 1.1.0 Gold (Free Edition)
+; Inno Setup Script — MOUSSAHAMDI Notebook 1.3.0 Gold (Free Edition)
 ; Official Website: https://www.moussahamdi.com
 
 #define MyAppName "MOUSSAHAMDI Notebook"
-#define MyAppVersion "1.1.0 Gold"
-#define MyAppVerNum "1.1.0.0"
+#define MyAppVersion "1.3.0 Gold"
+#define MyAppVerNum "1.3.0.0"
 #define MyAppPublisher "Moussa Hamdi (www.moussahamdi.com)"
 #define MyAppURL "https://www.moussahamdi.com"
 #define MyAppExeName "MOUSSAHAMDI-Notebook.exe"
@@ -24,7 +24,7 @@ DefaultDirName={autopf}\MOUSSAHAMDI Notebook
 DefaultGroupName=MOUSSAHAMDI Notebook
 LicenseFile=..\..\LICENSE.txt
 OutputDir=..\release
-OutputBaseFilename=MOUSSAHAMDI-Notebook-1.1.0-Gold-Setup-Windows-x64
+OutputBaseFilename=MOUSSAHAMDI-Notebook-1.3.0-Gold-Setup-Windows-x64
 SetupIconFile=..\assets\icon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2/max
@@ -46,7 +46,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "..\dist\MOUSSAHAMDI-Notebook\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\MOUSSAHAMDI Notebook 1.1.0 Gold"; Filename: "{app}\{#MyAppExeName}"
+Name: "{group}\MOUSSAHAMDI Notebook 1.3.0 Gold"; Filename: "{app}\{#MyAppExeName}"
 Name: "{group}\Visit www.moussahamdi.com"; Filename: "{#MyAppURL}"
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\MOUSSAHAMDI Notebook"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon

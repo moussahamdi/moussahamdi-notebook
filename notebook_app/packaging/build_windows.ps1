@@ -1,4 +1,4 @@
-# Build Script for Windows — MOUSSAHAMDI Notebook 1.1.0 Gold (www.moussahamdi.com)
+﻿# Build Script for Windows — MOUSSAHAMDI Notebook 1.3.0 Gold (www.moussahamdi.com)
 
 param(
     [string]$PythonExe = "python"
@@ -14,8 +14,13 @@ $ReleaseDir = Join-Path $AppDir "release"
 
 New-Item -ItemType Directory -Force -Path $ReleaseDir | Out-Null
 
-Write-Host "[1/4] Generating crisp Gold edition icons..." -ForegroundColor Cyan
-& $PythonExe (Join-Path $AppDir "assets\generate_icons.py")
+Write-Host "[1/4] Verifying Gold edition icon assets..." -ForegroundColor Cyan
+foreach ($asset in @("icon.ico", "icon.png", "icon.svg")) {
+    $assetPath = Join-Path $AppDir "assets\$asset"
+    if (-not (Test-Path $assetPath)) {
+        throw "Missing required asset: $assetPath"
+    }
+}
 
 Write-Host "[2/4] Building Windows GUI binary via PyInstaller..." -ForegroundColor Cyan
 & $PythonExe -m PyInstaller --noconfirm --clean `
@@ -27,26 +32,26 @@ $BundleDir = Join-Path $DistDir "MOUSSAHAMDI-Notebook"
 
 $InstallBat = @'
 @echo off
-title MOUSSAHAMDI Notebook 1.1.0 Gold - Quick Installer
+title MOUSSAHAMDI Notebook 1.3.0 Gold - Quick Installer
 echo ============================================================
-echo   MOUSSAHAMDI Notebook 1.1.0 Gold (Free Edition)
+echo   MOUSSAHAMDI Notebook 1.3.0 Gold (Free Edition)
 echo   Official Website: https://www.moussahamdi.com
 echo ============================================================
 set "TARGET=%LOCALAPPDATA%\MOUSSAHAMDI\Notebook"
 echo Installing to: %TARGET%
 if not exist "%TARGET%" mkdir "%TARGET%"
 xcopy /E /I /Y "%~dp0*" "%TARGET%\" >nul
-powershell -NoProfile -Command "$s=(New-Object -COM WScript.Shell); $d=$s.CreateShortcut([Environment]::GetFolderPath('Desktop') + '\MOUSSAHAMDI Notebook.lnk'); $d.TargetPath='%TARGET%\MOUSSAHAMDI-Notebook.exe'; $d.WorkingDirectory='%TARGET%'; $d.Description='MOUSSAHAMDI Notebook 1.1.0 Gold - www.moussahamdi.com'; $d.Save(); $sm=[Environment]::GetFolderPath('Programs') + '\MOUSSAHAMDI Notebook'; New-Item -ItemType Directory -Force -Path $sm | Out-Null; $m=$s.CreateShortcut($sm + '\MOUSSAHAMDI Notebook 1.1.0 Gold.lnk'); $m.TargetPath='%TARGET%\MOUSSAHAMDI-Notebook.exe'; $m.WorkingDirectory='%TARGET%'; $m.Save()"
+powershell -NoProfile -Command "$s=(New-Object -COM WScript.Shell); $d=$s.CreateShortcut([Environment]::GetFolderPath('Desktop') + '\MOUSSAHAMDI Notebook.lnk'); $d.TargetPath='%TARGET%\MOUSSAHAMDI-Notebook.exe'; $d.WorkingDirectory='%TARGET%'; $d.Description='MOUSSAHAMDI Notebook 1.3.0 Gold - www.moussahamdi.com'; $d.Save(); $sm=[Environment]::GetFolderPath('Programs') + '\MOUSSAHAMDI Notebook'; New-Item -ItemType Directory -Force -Path $sm | Out-Null; $m=$s.CreateShortcut($sm + '\MOUSSAHAMDI Notebook 1.3.0 Gold.lnk'); $m.TargetPath='%TARGET%\MOUSSAHAMDI-Notebook.exe'; $m.WorkingDirectory='%TARGET%'; $m.Save()"
 echo.
 echo [OK] Installed successfully! Desktop & Start Menu shortcuts created.
-echo Launching MOUSSAHAMDI Notebook 1.1.0 Gold...
+echo Launching MOUSSAHAMDI Notebook 1.3.0 Gold...
 start "" "%TARGET%\MOUSSAHAMDI-Notebook.exe"
 pause
 '@
 Set-Content -Path (Join-Path $BundleDir "Install-MOUSSAHAMDI-Notebook.bat") -Value $InstallBat -Encoding ASCII
 
 Write-Host "[3/4] Packaging Portable Windows ZIP..." -ForegroundColor Cyan
-$ZipPath = Join-Path $ReleaseDir "MOUSSAHAMDI-Notebook-1.1.0-Gold-Windows-x64-Portable.zip"
+$ZipPath = Join-Path $ReleaseDir "MOUSSAHAMDI-Notebook-1.3.0-Gold-Windows-x64-Portable.zip"
 if (Test-Path $ZipPath) { Remove-Item $ZipPath -Force }
 & $PythonExe -c "import shutil, pathlib; shutil.make_archive(str(pathlib.Path(r'$ZipPath').with_suffix('')), 'zip', r'$BundleDir')"
 Write-Host "  -> Created: $ZipPath" -ForegroundColor Green

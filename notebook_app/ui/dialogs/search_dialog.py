@@ -1,17 +1,11 @@
-"""
-MOUSSAHAMDI Notebook 1.1.0 Gold — Search Engine Window (`ui/search_dialog.py`)
-Supports:
-  - Mode 1 (Text Search): Classic newest-to-oldest list of matching notes; clicking opens the Note page.
-  - Mode 2 (Image Search): 2-per-row Google-Images style thumbnail grid with the user's 5-word image
-    description directly underneath each thumbnail, plus inline preview & direct navigation to the note.
-"""
+"""Text & 2-column Image Grid Search Engine dialog."""
 
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QDialog,
@@ -29,9 +23,10 @@ from PySide6.QtWidgets import (
 
 from notebook_app.core.i18n import I18n
 from notebook_app.core.theme import build_qss
-from notebook_app.services.note_service import NoteService, first_n_words
-from notebook_app.ui.title_bar import MessengerTitleBar
-
+from notebook_app.services.note_service import NoteService
+from notebook_app.services.validators import first_n_words
+from notebook_app.ui.components.title_bar import MessengerTitleBar, make_window_shell
+from notebook_app.ui.components.widgets import bidi_text, make_badge, make_empty_state, rounded_pixmap
 
 class GoogleImageTile(QFrame):
     """Visual thumbnail tile (2 per row) displaying the image and 5-word user caption directly underneath."""
@@ -55,15 +50,15 @@ class GoogleImageTile(QFrame):
         v.setSpacing(4)
 
         thumb = QLabel()
-        thumb.setFixedHeight(124)
+        thumb.setObjectName("ImageThumb")
+        thumb.setFixedHeight(132)
         thumb.setAlignment(Qt.AlignCenter)
-        thumb.setStyleSheet("background-color: rgba(128,128,128,0.10);")
         p = Path(str(image_row.get("path") or ""))
         if p.exists() and p.is_file():
             pm = QPixmap(str(p))
             if not pm.isNull():
-                scaled = pm.scaled(192, 120, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-                thumb.setPixmap(scaled)
+                scaled = pm.scaled(260, 128, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                thumb.setPixmap(rounded_pixmap(scaled, 8))
             else:
                 thumb.setText("🖼️")
         else:
@@ -81,7 +76,7 @@ class GoogleImageTile(QFrame):
         self.caption_lbl = QLabel(five_words)
         self.caption_lbl.setWordWrap(True)
         self.caption_lbl.setAlignment(Qt.AlignCenter)
-        self.caption_lbl.setStyleSheet("font-size: 11px; font-weight: 800; padding: 2px 2px;")
+        self.caption_lbl.setObjectName("CardHeading")
         v.addWidget(self.caption_lbl)
 
     def set_selected(self, flag: bool) -> None:
@@ -131,8 +126,8 @@ class SearchEngineDialog(QDialog):
 
         self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
         self.setModal(True)
-        self.resize(470, 650)
-        self.setMinimumSize(360, 480)
+        self.resize(660, 700)
+        self.setMinimumSize(460, 520)
 
         direction = Qt.RightToLeft if i18n.is_rtl else Qt.LeftToRight
         self.setLayoutDirection(direction)
@@ -142,8 +137,7 @@ class SearchEngineDialog(QDialog):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
 
-        shell = QFrame()
-        shell.setObjectName("MessengerWindowShell")
+        shell = make_window_shell(self)
         slay = QVBoxLayout(shell)
         slay.setContentsMargins(0, 0, 0, 0)
         slay.setSpacing(0)
@@ -161,7 +155,8 @@ class SearchEngineDialog(QDialog):
         q_row = QHBoxLayout()
         q_row.setSpacing(5)
         self.query_ed = QLineEdit()
-        self.query_ed.setFixedHeight(30)
+        self.query_ed.setObjectName("SearchField")
+        self.query_ed.setFixedHeight(42)
         self.query_ed.setPlaceholderText(i18n.t("search_engine_ph"))
         if initial_query:
             self.query_ed.setText(initial_query)
@@ -169,7 +164,7 @@ class SearchEngineDialog(QDialog):
         q_row.addWidget(self.query_ed, 1)
 
         self.btn_search = QPushButton(i18n.t("btn_do_search"))
-        self.btn_search.setFixedHeight(30)
+        self.btn_search.setFixedHeight(42)
         self.btn_search.setCursor(Qt.PointingHandCursor)
         self.btn_search.clicked.connect(self.run_search)
         q_row.addWidget(self.btn_search)
@@ -209,21 +204,21 @@ class SearchEngineDialog(QDialog):
         pl.setSpacing(8)
 
         self.preview_img = QLabel()
-        self.preview_img.setFixedSize(136, 102)
+        self.preview_img.setObjectName("ImageThumb")
+        self.preview_img.setFixedSize(148, 112)
         self.preview_img.setAlignment(Qt.AlignCenter)
-        self.preview_img.setFrameShape(QFrame.Box)
         pl.addWidget(self.preview_img)
 
         pinfo = QVBoxLayout()
         pinfo.setSpacing(4)
         self.preview_meta = QLabel("")
         self.preview_meta.setWordWrap(True)
-        self.preview_meta.setStyleSheet("font-size: 11px; font-weight: 800;")
+        self.preview_meta.setObjectName("MetaLineStrong")
         pinfo.addWidget(self.preview_meta)
 
         self.preview_excerpt = QLabel("")
         self.preview_excerpt.setWordWrap(True)
-        self.preview_excerpt.setStyleSheet("font-size: 11px;")
+        self.preview_excerpt.setObjectName("MetaLine")
         pinfo.addWidget(self.preview_excerpt)
 
         pbtns = QHBoxLayout()
@@ -235,7 +230,7 @@ class SearchEngineDialog(QDialog):
 
         btn_hide_prev = QPushButton("✕")
         btn_hide_prev.setObjectName("SecondaryBtn")
-        btn_hide_prev.setFixedWidth(28)
+        btn_hide_prev.setFixedWidth(34)
         btn_hide_prev.setCursor(Qt.PointingHandCursor)
         btn_hide_prev.clicked.connect(lambda: self.preview_box.setVisible(False))
         pbtns.addWidget(btn_hide_prev)
@@ -265,6 +260,16 @@ class SearchEngineDialog(QDialog):
         root.addWidget(shell)
         self.run_search()
         self.query_ed.setFocus()
+
+    def _grid_columns(self) -> int:
+        """2 image tiles per row by default, 3 once the dialog is wide enough."""
+        return 3 if self.width() >= 760 else 2
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if getattr(self, "search_mode", "text") == "images" and hasattr(self, "_grid_cols_used"):
+            if self._grid_columns() != self._grid_cols_used and self._results_cache:
+                QTimer.singleShot(0, self.run_search)
 
     def set_mode(self, mode: str) -> None:
         self.search_mode = "images" if mode == "images" else "text"
@@ -303,7 +308,7 @@ class SearchEngineDialog(QDialog):
         if p.exists() and p.is_file():
             pm = QPixmap(str(p))
             if not pm.isNull():
-                self.preview_img.setPixmap(pm.scaled(132, 98, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+                self.preview_img.setPixmap(rounded_pixmap(pm.scaled(144, 108, Qt.KeepAspectRatio, Qt.SmoothTransformation), 8))
             else:
                 self.preview_img.setText("🖼️")
         else:
@@ -316,6 +321,11 @@ class SearchEngineDialog(QDialog):
         self.preview_excerpt.setText(f"📝 {im.get('note_excerpt') or first_n_words(str(note.get('body') or ''), 14)}")
         self.preview_box.setVisible(True)
 
+    def _count_text(self, shown: int, total: int) -> str:
+        if total > shown:
+            return self.i18n.t("search_results_capped", shown=shown, total=total)
+        return self.i18n.t("search_results_count", count=shown)
+
     def run_search(self) -> None:
         self._clear_results()
         self.preview_box.setVisible(False)
@@ -324,32 +334,40 @@ class SearchEngineDialog(QDialog):
             # Classic newest-to-oldest note cards
             rows = self.service.search_engine_text(q, include_hidden=self.include_hidden)
             self._results_cache = rows
-            self.count_lbl.setText(self.i18n.t("search_results_count", count=len(rows)))
+            self.count_lbl.setText(self._count_text(len(rows), getattr(rows, "total", len(rows))))
             if not rows:
-                lbl = QLabel(self.i18n.t("search_no_results"))
-                lbl.setWordWrap(True)
-                self._v.addWidget(lbl)
+                self._v.addWidget(make_empty_state("🔍", self.i18n.t("search_no_results")))
             else:
                 for r in rows:
                     card = QFrame()
                     card.setObjectName("StickyNoteCard")
                     cl = QVBoxLayout(card)
-                    cl.setContentsMargins(8, 6, 8, 6)
-                    cl.setSpacing(4)
+                    cl.setContentsMargins(12, 10, 12, 10)
+                    cl.setSpacing(6)
 
                     top = QHBoxLayout()
-                    sec_lbl = QLabel(f"{r.get('icon', '📝')}  📁 {r.get('section_name', '')}  •  {r.get('updated_at', '')}")
+                    top.setSpacing(6)
+                    nt_key = r.get("note_type", "simple")
+                    ic_lbl = QLabel(str(r.get("icon", "📝")))
+                    top.addWidget(ic_lbl)
+                    top.addWidget(make_badge(self.i18n.t(f"type_filter_{nt_key}"), nt_key))
+                    sec_lbl = QLabel(f"📁 {r.get('section_name', '')}")
                     sec_lbl.setObjectName("StickyTagChip")
-                    sec_lbl.setWordWrap(True)
-                    top.addWidget(sec_lbl, 1)
+                    top.addWidget(sec_lbl)
+                    when_lbl = QLabel(str(r.get("updated_at", "")))
+                    when_lbl.setObjectName("StickyTime")
+                    top.addWidget(when_lbl)
+                    top.addStretch(1)
 
                     btn_go = QPushButton(self.i18n.t("btn_open_note"))
+                    btn_go.setObjectName("SecondaryBtn")
                     btn_go.setCursor(Qt.PointingHandCursor)
                     btn_go.clicked.connect(lambda _=False, nr=r: self._choose_note(nr))
                     top.addWidget(btn_go)
                     cl.addLayout(top)
 
                     body_lbl = QLabel(str(r.get("plain_body") or r.get("body") or ""))
+                    body_lbl.setObjectName("StickyBody")
                     body_lbl.setWordWrap(True)
                     cl.addWidget(body_lbl)
                     self._v.addWidget(card)
@@ -357,18 +375,17 @@ class SearchEngineDialog(QDialog):
             # 2-per-row Google-Images style thumbnail grid with 5-word caption under each image
             imgs = self.service.search_engine_images(q, include_hidden=self.include_hidden)
             self._results_cache = imgs
-            self.count_lbl.setText(f"{self.i18n.t('search_results_count', count=len(imgs))}  •  {self.i18n.t('img_grid_hint')}")
+            self.count_lbl.setText(bidi_text(f"{self._count_text(len(imgs), getattr(imgs, 'total', len(imgs)))}  •  {self.i18n.t('img_grid_hint')}"))
             if not imgs:
-                lbl = QLabel(self.i18n.t("search_no_results"))
-                lbl.setWordWrap(True)
-                self._v.addWidget(lbl)
+                self._v.addWidget(make_empty_state("🔍", self.i18n.t("search_no_results")))
             else:
                 grid_wrap = QWidget()
                 grid = QGridLayout(grid_wrap)
                 grid.setContentsMargins(0, 0, 0, 0)
                 grid.setHorizontalSpacing(7)
                 grid.setVerticalSpacing(7)
-                cols = 2
+                cols = self._grid_columns()
+                self._grid_cols_used = cols
                 for idx, im in enumerate(imgs):
                     tile = GoogleImageTile(im, self.i18n, parent=grid_wrap)
                     tile.selected.connect(self._on_tile_selected)

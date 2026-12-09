@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Universal Linux Release Builder — MOUSSAHAMDI Notebook 1.1.0 Gold (www.moussahamdi.com)
+# Universal Linux Release Builder — MOUSSAHAMDI Notebook 1.3.0 Gold (www.moussahamdi.com)
 set -euo pipefail
 
 PKG_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -7,18 +7,24 @@ APP_DIR="$(cd "${PKG_DIR}/.." && pwd)"
 DIST_DIR="${APP_DIR}/dist"
 BUILD_DIR="${APP_DIR}/build"
 RELEASE_DIR="${APP_DIR}/release"
-VERSION="1.1.0"
+PYTHON_BIN="${PYTHON_BIN:-python3}"
+VERSION="1.3.0"
 ARCH="$(uname -m)"
 DEB_ARCH="amd64"
 [ "${ARCH}" = "aarch64" ] && DEB_ARCH="arm64"
 
 mkdir -p "${RELEASE_DIR}"
 
-echo "[1/5] Generating Gold edition icons..."
-python3 "${APP_DIR}/assets/generate_icons.py"
+echo "[1/5] Verifying application icon assets..."
+for asset in icon.png icon.ico icon.svg; do
+    if [ ! -f "${APP_DIR}/assets/${asset}" ]; then
+        echo "ERROR: Missing required asset ${APP_DIR}/assets/${asset}" >&2
+        exit 1
+    fi
+done
 
 echo "[2/5] Building Linux ELF bundle via PyInstaller..."
-python3 -m PyInstaller --noconfirm --clean \
+"${PYTHON_BIN}" -m PyInstaller --noconfirm --clean \
     --distpath "${DIST_DIR}" \
     --workpath "${BUILD_DIR}" \
     "${PKG_DIR}/moussahamdi_notebook.spec"
@@ -55,9 +61,10 @@ Priority: optional
 Architecture: ${DEB_ARCH}
 Maintainer: Moussa Hamdi <https://www.moussahamdi.com>
 Homepage: https://www.moussahamdi.com
-Description: MOUSSAHAMDI Notebook 1.1.0 Gold — Free Forum-Style Sticky Notebook
- Lightweight standalone forum-style sticky-note application with 2..250 word direct notes,
- categories, sections, replies, image attachments & search engine, 6 languages and 12 WCAG themes.
+Description: MOUSSAHAMDI Notebook 1.3.0 Gold — Smart Forum-Style Desktop Notebook
+ Standalone offline-first forum-style notebook with 13 specialized note types,
+ 6-view calendar, interactive map picker, currency & unit converters,
+ high-performance indexed SQLite engine, 6 languages (RTL/LTR) and 12 WCAG themes.
 EOF
     DEB_OUT="${RELEASE_DIR}/MOUSSAHAMDI-Notebook-${VERSION}-Gold-Linux-${DEB_ARCH}.deb"
     dpkg-deb --build --root-owner-group "${DEB_ROOT}" "${DEB_OUT}"
@@ -73,13 +80,14 @@ if command -v rpmbuild >/dev/null 2>&1; then
 Name:           moussahamdi-notebook
 Version:        ${VERSION}
 Release:        1%{?dist}
-Summary:        MOUSSAHAMDI Notebook 1.1.0 Gold — Free Sticky Notebook
+Summary:        MOUSSAHAMDI Notebook 1.3.0 Gold — Smart Forum-Style Desktop Notebook
 License:        Freeware
 URL:            https://www.moussahamdi.com
 AutoReqProv:    no
 
 %description
-MOUSSAHAMDI Notebook 1.1.0 Gold — Lightweight forum-style sticky notebook from www.moussahamdi.com.
+MOUSSAHAMDI Notebook 1.3.0 Gold — Smart forum-style desktop notebook with 13 specialized
+note types, 6 languages (RTL/LTR), and 12 WCAG themes from www.moussahamdi.com.
 
 %install
 mkdir -p %{buildroot}/opt/moussahamdi-notebook %{buildroot}/usr/bin %{buildroot}/usr/share/applications %{buildroot}/usr/share/icons/hicolor/512x512/apps

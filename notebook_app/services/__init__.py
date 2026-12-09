@@ -1,1 +1,1 @@
-"""Service layer for MOUSSAHAMDI Notebook 1.1.0 Gold."""
+"""Domain & application services layer (SRP)."""

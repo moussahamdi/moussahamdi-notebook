@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# macOS Universal App & DMG Builder — MOUSSAHAMDI Notebook 1.1.0 Gold (www.moussahamdi.com)
+# macOS Universal App & DMG Builder — MOUSSAHAMDI Notebook 1.3.0 Gold (www.moussahamdi.com)
 set -euo pipefail
 
 PKG_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -7,13 +7,17 @@ APP_DIR="$(cd "${PKG_DIR}/.." && pwd)"
 DIST_DIR="${APP_DIR}/dist"
 BUILD_DIR="${APP_DIR}/build"
 RELEASE_DIR="${APP_DIR}/release"
-VERSION="1.1.0"
+PYTHON_BIN="${PYTHON_BIN:-python3}"
+VERSION="1.3.0"
 ARCH="$(uname -m)"
 
-mkdir -p "${RELEASE_DIR}"
+mkdir -p "${RELEASE_DIR}" "${BUILD_DIR}"
 
-echo "[1/4] Generating PNG & native macOS .icns icon..."
-python3 "${APP_DIR}/assets/generate_icons.py"
+echo "[1/4] Generating native macOS .icns icon from icon.png..."
+if [ ! -f "${APP_DIR}/assets/icon.png" ]; then
+    echo "ERROR: Missing ${APP_DIR}/assets/icon.png" >&2
+    exit 1
+fi
 ICONSET="${BUILD_DIR}/icon.iconset"
 rm -rf "${ICONSET}"
 mkdir -p "${ICONSET}"
@@ -27,7 +31,7 @@ done
 iconutil -c icns "${ICONSET}" -o "${APP_DIR}/assets/icon.icns"
 
 echo "[2/4] Building MOUSSAHAMDI Notebook.app via PyInstaller..."
-python3 -m PyInstaller --noconfirm --clean \
+"${PYTHON_BIN}" -m PyInstaller --noconfirm --clean \
     --distpath "${DIST_DIR}" \
     --workpath "${BUILD_DIR}" \
     "${PKG_DIR}/moussahamdi_notebook.spec"
@@ -47,7 +51,7 @@ cp -f "${APP_DIR}/../LICENSE.txt" "${DMG_STAGE}/LICENSE.txt"
 
 DMG_OUT="${RELEASE_DIR}/MOUSSAHAMDI-Notebook-${VERSION}-Gold-macOS-${ARCH}.dmg"
 rm -f "${DMG_OUT}"
-hdiutil create -volname "MOUSSAHAMDI Notebook 1.1.0 Gold" \
+hdiutil create -volname "MOUSSAHAMDI Notebook ${VERSION} Gold" \
     -srcfolder "${DMG_STAGE}" \
     -ov -format UDZO \
     "${DMG_OUT}"

@@ -1,268 +1,195 @@
-"""
-MOUSSAHAMDI Notebook 1.1.0 Gold — Cross-Platform SQLite + SQLAlchemy Layer (`core/database.py`)
-Supports:
-  - Hierarchical forum sections & categories (`forum_sections`) with `icon`, `accepts_notes`,
-    and mandatory front nodes (`القسم العام` and child `الملاحظات العامة`).
-  - Direct sticky notes (`notes`, NO title column, body strictly 2..250 words) with `icon` and `section_id`.
-  - Image attachments (`note_images`, max 2 per note) stored inside `<data_dir>/images/` with semantic
-    content metadata (`people`, `objects`, `actions`, `object_properties`) for smart image search.
-  - Forum-style replies/comments (`note_comments`) with `icon` and `note_id`.
-  - Key-value settings (`app_settings`).
-"""
+"""SQLite / SQLAlchemy engine, directory layout, schema migrations, and session manager."""
 
 from __future__ import annotations
 
-import os
-import sys
 from contextlib import contextmanager
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterator
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, create_engine, event, text
-from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
+from sqlalchemy import create_engine, event, inspect, text
+from sqlalchemy.orm import Session, sessionmaker
+
+from notebook_app.core.config import get_asset_path, get_data_dir
+from notebook_app.models import (  # noqa: F401 — ensure all tables are registered on Base.metadata
+    AppointmentProfile,
+    AppSetting,
+    Base,
+    BioProfile,
+    BioTemplate,
+    BookmarkProfile,
+    CitationCustomDetail,
+    CitationProfile,
+    ComparisonItem,
+    ComparisonProfile,
+    ComparisonRow,
+    CompoundNoteLink,
+    ContactPhone,
+    ContactProfile,
+    ContactWebsite,
+    CurrencyRate,
+    EngineeringProfile,
+    EnvironmentProfile,
+    ForumSection,
+    LocationPoint,
+    LocationProfile,
+    MeterProfile,
+    MeterReading,
+    Note,
+    NoteComment,
+    NoteImage,
+    ProcedureIngredient,
+    ProcedureProfile,
+    ProcedureStep,
+    ProductPrice,
+    ProductProfile,
+    ProductSpec,
+)
 
 
-def _utc_now() -> datetime:
-    return datetime.now(timezone.utc)
+# Indexes for every hot lookup path (section page, counters, cascades, joins).
+# Without them SQLite does a full table scan for each query — fatal with millions of notes.
+# `CREATE INDEX IF NOT EXISTS` makes this idempotent, so existing databases are upgraded in place.
+_INDEX_DDL: tuple[tuple[str, str], ...] = (
+    ("notes", "CREATE INDEX IF NOT EXISTS ix_notes_section_order ON notes (section_id, is_pinned, updated_at, id)"),
+    ("notes", "CREATE INDEX IF NOT EXISTS ix_notes_order ON notes (is_pinned, updated_at, id)"),
+    ("notes", "CREATE INDEX IF NOT EXISTS ix_notes_type_order ON notes (note_type, is_pinned, updated_at, id)"),
+    ("notes", "CREATE INDEX IF NOT EXISTS ix_notes_section_type ON notes (section_id, note_type)"),
+    ("notes", "CREATE INDEX IF NOT EXISTS ix_notes_section_recent ON notes (section_id, updated_at, id)"),
+    ("notes", "CREATE INDEX IF NOT EXISTS ix_notes_recent ON notes (updated_at, id)"),
+    ("notes", "CREATE INDEX IF NOT EXISTS ix_notes_tags ON notes (tags)"),
+    ("forum_sections", "CREATE INDEX IF NOT EXISTS ix_sections_parent ON forum_sections (parent_id, sort_order, id)"),
+    ("note_comments", "CREATE INDEX IF NOT EXISTS ix_comments_note ON note_comments (note_id, created_at, id)"),
+    ("note_images", "CREATE INDEX IF NOT EXISTS ix_images_note ON note_images (note_id, sort_order, id)"),
+    ("compound_note_links", "CREATE INDEX IF NOT EXISTS ix_links_source ON compound_note_links (source_note_id)"),
+    ("compound_note_links", "CREATE INDEX IF NOT EXISTS ix_links_target ON compound_note_links (target_note_id)"),
+    ("contact_phones", "CREATE INDEX IF NOT EXISTS ix_contact_phones_contact ON contact_phones (contact_id)"),
+    ("contact_websites", "CREATE INDEX IF NOT EXISTS ix_contact_sites_contact ON contact_websites (contact_id)"),
+    ("location_profiles", "CREATE INDEX IF NOT EXISTS ix_location_contact ON location_profiles (contact_note_id)"),
+    ("location_points", "CREATE INDEX IF NOT EXISTS ix_location_points_loc ON location_points (location_id)"),
+    ("citation_custom_details", "CREATE INDEX IF NOT EXISTS ix_citation_details_cit ON citation_custom_details (citation_id)"),
+    ("procedure_ingredients", "CREATE INDEX IF NOT EXISTS ix_proc_ingredients_proc ON procedure_ingredients (procedure_id)"),
+    ("procedure_steps", "CREATE INDEX IF NOT EXISTS ix_proc_steps_proc ON procedure_steps (procedure_id)"),
+    ("appointment_profiles", "CREATE INDEX IF NOT EXISTS ix_appt_range ON appointment_profiles (start_at, end_at)"),
+    ("appointment_profiles", "CREATE INDEX IF NOT EXISTS ix_appt_linked ON appointment_profiles (linked_note_id)"),
+    ("meter_readings", "CREATE INDEX IF NOT EXISTS ix_meter_readings_meter ON meter_readings (meter_id)"),
+    ("product_prices", "CREATE INDEX IF NOT EXISTS ix_product_prices_prod ON product_prices (product_id)"),
+    ("product_specs", "CREATE INDEX IF NOT EXISTS ix_product_specs_prod ON product_specs (product_id)"),
+    ("comparison_items", "CREATE INDEX IF NOT EXISTS ix_cmp_items_cmp ON comparison_items (comparison_id)"),
+    ("comparison_items", "CREATE INDEX IF NOT EXISTS ix_cmp_items_product ON comparison_items (product_note_id)"),
+    ("comparison_rows", "CREATE INDEX IF NOT EXISTS ix_cmp_rows_cmp ON comparison_rows (comparison_id)"),
+    ("environment_profiles", "CREATE INDEX IF NOT EXISTS ix_env_location ON environment_profiles (location_note_id)"),
+    ("bio_profiles", "CREATE INDEX IF NOT EXISTS ix_bio_location ON bio_profiles (location_note_id)"),
+    ("bio_profiles", "CREATE INDEX IF NOT EXISTS ix_bio_env ON bio_profiles (env_note_id)"),
+    ("bio_profiles", "CREATE INDEX IF NOT EXISTS ix_bio_procedure ON bio_profiles (procedure_note_id)"),
+)
 
 
-class Base(DeclarativeBase):
-    pass
-
-
-class ForumSection(Base):
-    """Category (accepts_notes=False) / Main Section / Subsection (accepts_notes=True) with icon."""
-
-    __tablename__ = "forum_sections"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    parent_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("forum_sections.id", ondelete="CASCADE"), nullable=True)
-    system_key: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
-    name: Mapped[str] = mapped_column(String(120), nullable=False)
-    description: Mapped[str] = mapped_column(Text, default="")
-    icon: Mapped[str] = mapped_column(String(32), default="💬")
-    accepts_notes: Mapped[bool] = mapped_column(Boolean, default=True)
-    is_mandatory: Mapped[bool] = mapped_column(Boolean, default=False)
-    sort_order: Mapped[int] = mapped_column(Integer, default=100)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, onupdate=_utc_now)
-
-
-class Note(Base):
-    """Direct sticky-note record — NO title column, body strictly 2..250 words, with icon."""
-
-    __tablename__ = "notes"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    section_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("forum_sections.id", ondelete="SET NULL"), nullable=True)
-    icon: Mapped[str] = mapped_column(String(32), default="📝")
-    body: Mapped[str] = mapped_column(Text, nullable=False)
-    tags: Mapped[str] = mapped_column(String(250), default="")
-    is_pinned: Mapped[bool] = mapped_column(Boolean, default=False)
-    is_hidden: Mapped[bool] = mapped_column(Boolean, default=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, onupdate=_utc_now)
-
-
-class NoteImage(Base):
-    """Image attachment stored inside the data directory (max 2 per note) with semantic descriptors."""
-
-    __tablename__ = "note_images"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    note_id: Mapped[int] = mapped_column(Integer, ForeignKey("notes.id", ondelete="CASCADE"), nullable=False)
-    filename: Mapped[str] = mapped_column(String(255), nullable=False)
-    caption: Mapped[str] = mapped_column(Text, default="")
-    people: Mapped[str] = mapped_column(Text, default="")
-    objects: Mapped[str] = mapped_column(Text, default="")
-    actions: Mapped[str] = mapped_column(Text, default="")
-    object_properties: Mapped[str] = mapped_column(Text, default="")
-    sort_order: Mapped[int] = mapped_column(Integer, default=0)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now)
-
-
-class NoteComment(Base):
-    """Forum-style comment / reply attached to a sticky note, with icon."""
-
-    __tablename__ = "note_comments"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    note_id: Mapped[int] = mapped_column(Integer, ForeignKey("notes.id", ondelete="CASCADE"), nullable=False)
-    icon: Mapped[str] = mapped_column(String(32), default="💬")
-    body: Mapped[str] = mapped_column(Text, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now, onupdate=_utc_now)
-
-
-class AppSetting(Base):
-    """Key-value UI preference store (language, theme, color scheme, always-on-top, page_size)."""
-
-    __tablename__ = "app_settings"
-
-    key: Mapped[str] = mapped_column(String(64), primary_key=True)
-    value: Mapped[str] = mapped_column(String(256), default="")
-
-
-def get_user_data_dir() -> Path:
-    env_override = os.environ.get("MOUSSAHAMDI_NOTEBOOK_DATA_DIR", "").strip()
-    if env_override:
-        p = Path(env_override).expanduser()
-        p.mkdir(parents=True, exist_ok=True)
-        return p
-
-    if sys.platform == "win32":
-        base = Path(os.environ.get("APPDATA") or (Path.home() / "AppData" / "Roaming"))
-        p = base / "MOUSSAHAMDI" / "Notebook"
-    elif sys.platform == "darwin":
-        p = Path.home() / "Library" / "Application Support" / "MOUSSAHAMDI Notebook"
-    else:
-        xdg = os.environ.get("XDG_DATA_HOME", "").strip()
-        base = Path(xdg).expanduser() if xdg else (Path.home() / ".local" / "share")
-        p = base / "moussahamdi-notebook"
-
-    p.mkdir(parents=True, exist_ok=True)
-    return p
-
-
-def default_db_path() -> Path:
-    if getattr(sys, "frozen", False):
-        exe_dir = Path(sys.executable).resolve().parent
-        if (exe_dir / "portable.flag").exists():
-            p = exe_dir / "data"
-            p.mkdir(parents=True, exist_ok=True)
-            return p / "notebook.db"
-        return get_user_data_dir() / "notebook.db"
-    return get_user_data_dir() / "notebook.db"
-
-
-def get_images_dir_for_db(db_path: Path) -> Path:
-    img_dir = db_path.resolve().parent / "images"
-    img_dir.mkdir(parents=True, exist_ok=True)
-    return img_dir
-
-
-def get_covers_dir_for_db(db_path: Path) -> Path:
-    cov_dir = db_path.resolve().parent / "covers"
-    cov_dir.mkdir(parents=True, exist_ok=True)
-    return cov_dir
-
-
-def get_asset_path(filename: str) -> Path:
-    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
-        candidate = Path(sys._MEIPASS) / "notebook_app" / "assets" / filename  # type: ignore[attr-defined]
-        if candidate.exists():
-            return candidate
-    return Path(__file__).resolve().parent.parent / "assets" / filename
+def _py_lower(value):
+    return value.lower() if isinstance(value, str) else value
 
 
 class DatabaseManager:
-    """Isolated SQLite database engine with WAL mode & clean session context."""
+    """Manages SQLite engine, directory layout, schema migrations, and sessions."""
 
-    def __init__(self, db_path: Path | str | None = None):
+    def __init__(self, db_path: str | Path | None = None):
         if db_path is None:
-            path = default_db_path()
+            self.data_dir = get_data_dir()
+            self.db_path = self.data_dir / "notebook.db"
         else:
-            path = Path(db_path).expanduser()
-            path.parent.mkdir(parents=True, exist_ok=True)
+            p = Path(db_path).expanduser().resolve()
+            p.parent.mkdir(parents=True, exist_ok=True)
+            self.db_path = p
+            self.data_dir = p.parent
 
-        self.db_path = path
-        self.images_dir = get_images_dir_for_db(path)
-        self.covers_dir = get_covers_dir_for_db(path)
-        self.db_url = f"sqlite:///{path.as_posix()}"
+        self.images_dir = self.data_dir / "images"
+        self.covers_dir = self.data_dir / "covers"
+        self.map_tiles_dir = self.data_dir / "map_tiles"
+        self.images_dir.mkdir(parents=True, exist_ok=True)
+        self.covers_dir.mkdir(parents=True, exist_ok=True)
+        self.map_tiles_dir.mkdir(parents=True, exist_ok=True)
+
         self.engine = create_engine(
-            self.db_url,
-            connect_args={"check_same_thread": False},
+            f"sqlite:///{self.db_path.as_posix()}",
             future=True,
+            connect_args={"check_same_thread": False},
         )
 
         @event.listens_for(self.engine, "connect")
-        def _set_sqlite_pragmas(dbapi_conn, _connection_record) -> None:
-            cur = dbapi_conn.cursor()
-            cur.execute("PRAGMA foreign_keys=ON;")
-            cur.execute("PRAGMA journal_mode=WAL;")
-            cur.close()
+        def _set_sqlite_pragma(dbapi_connection, _connection_record) -> None:
+            # Unicode-aware lower() for case-insensitive search of é, Ü, Я … (SQLite's own lower() is ASCII-only)
+            dbapi_connection.create_function("py_lower", 1, _py_lower, deterministic=True)
+            cursor = dbapi_connection.cursor()
+            cursor.execute("PRAGMA foreign_keys=ON")
+            # Performance profile for a local desktop database:
+            #  - WAL: readers never block the writer (and vice-versa), far fewer fsyncs
+            #  - synchronous=NORMAL: safe with WAL, ~3-10x faster commits than FULL
+            #  - big page cache + memory-mapped I/O + in-memory temp b-trees for ORDER BY / GROUP BY
+            cursor.execute("PRAGMA journal_mode=WAL")
+            cursor.execute("PRAGMA synchronous=NORMAL")
+            cursor.execute("PRAGMA temp_store=MEMORY")
+            cursor.execute("PRAGMA cache_size=-65536")  # 64 MB
+            cursor.execute("PRAGMA mmap_size=268435456")  # 256 MB
+            cursor.execute("PRAGMA busy_timeout=5000")
+            cursor.close()
 
         Base.metadata.create_all(self.engine)
         self._migrate_schema()
-        self._Session = sessionmaker(bind=self.engine, expire_on_commit=False, future=True)
+        self._session_factory = sessionmaker(bind=self.engine, expire_on_commit=False, future=True)
+
+        # Monotonic counter bumped on every write flush; the service layer uses it to
+        # invalidate its small read caches (section tree, statistics, tag list).
+        self.data_version: int = 0
+
+        @event.listens_for(self._session_factory, "after_flush")
+        def _bump_version(_session, _ctx) -> None:
+            self.data_version += 1
 
     def _migrate_schema(self) -> None:
-        """Safely upgrade existing pre-1.1.0 SQLite databases in-place without losing user notes."""
-        migrations: dict[str, list[tuple[str, str]]] = {
-            "forum_sections": [
-                ("parent_id", "INTEGER REFERENCES forum_sections(id) ON DELETE CASCADE"),
-                ("system_key", "VARCHAR(64)"),
-                ("description", "TEXT DEFAULT ''"),
-                ("icon", "VARCHAR(32) DEFAULT '💬'"),
-                ("accepts_notes", "BOOLEAN DEFAULT 1"),
-                ("is_mandatory", "BOOLEAN DEFAULT 0"),
-                ("sort_order", "INTEGER DEFAULT 100"),
-                ("created_at", "DATETIME"),
-                ("updated_at", "DATETIME"),
-            ],
-            "notes": [
-                ("section_id", "INTEGER REFERENCES forum_sections(id) ON DELETE SET NULL"),
-                ("icon", "VARCHAR(32) DEFAULT '📝'"),
-                ("tags", "VARCHAR(250) DEFAULT ''"),
-                ("is_pinned", "BOOLEAN DEFAULT 0"),
-                ("is_hidden", "BOOLEAN DEFAULT 0"),
-                ("created_at", "DATETIME"),
-                ("updated_at", "DATETIME"),
-            ],
-            "note_images": [
-                ("caption", "TEXT DEFAULT ''"),
-                ("people", "TEXT DEFAULT ''"),
-                ("objects", "TEXT DEFAULT ''"),
-                ("actions", "TEXT DEFAULT ''"),
-                ("object_properties", "TEXT DEFAULT ''"),
-                ("sort_order", "INTEGER DEFAULT 0"),
-                ("created_at", "DATETIME"),
-            ],
-            "note_comments": [
-                ("icon", "VARCHAR(32) DEFAULT '💬'"),
-                ("created_at", "DATETIME"),
-                ("updated_at", "DATETIME"),
-            ],
-        }
+        insp = inspect(self.engine)
+        existing_tables = set(insp.get_table_names())
+
+        def _ensure_column(table: str, col: str, ddl: str) -> None:
+            if table not in existing_tables:
+                return
+            cols = {c["name"] for c in insp.get_columns(table)}
+            if col not in cols:
+                with self.engine.begin() as conn:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}"))
+
+        _ensure_column("notes", "section_id", "INTEGER")
+        _ensure_column("notes", "note_type", "VARCHAR(24) DEFAULT 'simple'")
+        _ensure_column("notes", "icon", "VARCHAR(16) DEFAULT '📝'")
+        _ensure_column("notes", "tags", "VARCHAR(300) DEFAULT ''")
+        _ensure_column("notes", "is_pinned", "BOOLEAN DEFAULT 0")
+        _ensure_column("note_images", "caption", "VARCHAR(200) DEFAULT ''")
+        _ensure_column("note_images", "people", "VARCHAR(300) DEFAULT ''")
+        _ensure_column("note_images", "objects", "VARCHAR(300) DEFAULT ''")
+        _ensure_column("note_images", "actions", "VARCHAR(300) DEFAULT ''")
+        _ensure_column("note_images", "object_properties", "VARCHAR(300) DEFAULT ''")
+        _ensure_column("forum_sections", "is_mandatory", "BOOLEAN DEFAULT 0")
+        _ensure_column("forum_sections", "accepts_notes", "BOOLEAN DEFAULT 1")
+        _ensure_column("forum_sections", "icon", "VARCHAR(16) DEFAULT '📁'")
+
+        # Indexes first: the clean-up UPDATEs below must not full-scan a multi-million-row table on every start.
+        self._ensure_indexes()
 
         with self.engine.begin() as conn:
-            for table, cols in migrations.items():
-                existing = {
-                    row[1]
-                    for row in conn.execute(text(f"PRAGMA table_info({table})")).fetchall()
-                }
-                if not existing:
-                    continue
-                for col_name, col_def in cols:
-                    if col_name not in existing:
-                        conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_def}"))
-                        if table == "forum_sections" and col_name == "system_key":
-                            conn.execute(
-                                text(
-                                    "CREATE UNIQUE INDEX IF NOT EXISTS ix_forum_sections_system_key "
-                                    "ON forum_sections(system_key)"
-                                )
-                            )
+            if "forum_sections" in existing_tables:
+                conn.execute(text("UPDATE forum_sections SET is_mandatory = 0 WHERE is_mandatory = 1"))
+            if "notes" in existing_tables:
+                conn.execute(text("UPDATE notes SET note_type = 'simple' WHERE note_type IS NULL OR note_type = ''"))
 
-            note_cols = {
-                row[1]
-                for row in conn.execute(text("PRAGMA table_info(notes)")).fetchall()
-            }
-            if "title" in note_cols:
-                try:
-                    for idx_row in conn.execute(text("PRAGMA index_list(notes)")).fetchall():
-                        idx_name = idx_row[1]
-                        idx_cols = [r[2] for r in conn.execute(text(f"PRAGMA index_info('{idx_name}')")).fetchall()]
-                        if "title" in idx_cols:
-                            conn.execute(text(f'DROP INDEX IF EXISTS "{idx_name}"'))
-                    conn.execute(text("ALTER TABLE notes DROP COLUMN title"))
-                except Exception:
-                    pass
+    def _ensure_indexes(self) -> None:
+        """Create any missing performance index (no-op when they already exist)."""
+        existing_tables = set(inspect(self.engine).get_table_names())
+        with self.engine.begin() as conn:
+            for table, ddl in _INDEX_DDL:
+                if table in existing_tables:
+                    conn.execute(text(ddl))
 
     @contextmanager
     def session(self) -> Iterator[Session]:
-        s = self._Session()
+        s = self._session_factory()
         try:
             yield s
             s.commit()
@@ -273,4 +200,9 @@ class DatabaseManager:
             s.close()
 
     def dispose(self) -> None:
+        try:
+            with self.engine.connect() as conn:
+                conn.execute(text("PRAGMA optimize"))  # refresh query-planner statistics cheaply
+        except Exception:
+            pass
         self.engine.dispose()

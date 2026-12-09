@@ -9,7 +9,7 @@ APPS_DIR="${HOME}/.local/share/applications"
 ICONS_DIR="${HOME}/.local/share/icons/hicolor/512x512/apps"
 
 echo "============================================================"
-echo "  MOUSSAHAMDI Notebook 1.1.0 Gold — Universal Linux Installer"
+echo "  MOUSSAHAMDI Notebook 1.3.0 Gold — Universal Linux Installer"
 echo "  Official Website: https://www.moussahamdi.com"
 echo "============================================================"
 
@@ -28,14 +28,16 @@ cat > "${APPS_DIR}/moussahamdi-notebook.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=MOUSSAHAMDI Notebook 1.1.0 Gold
-Name[ar]=مفكرة MOUSSAHAMDI 1.1.0 Gold
-Comment=Free forum-style sticky notebook — www.moussahamdi.com
+Name=MOUSSAHAMDI Notebook 1.3.0 Gold
+Name[ar]=مفكرة MOUSSAHAMDI 1.3.0 Gold
+Comment=Smart forum-style desktop notebook with 13 specialized note types — www.moussahamdi.com
+Comment[ar]=المفكرة الذكية بنظام المنتديات و13 نوعًا من الملاحظات — www.moussahamdi.com
 Exec=${INSTALL_DIR}/MOUSSAHAMDI-Notebook
 Icon=moussahamdi-notebook
 Terminal=false
 Categories=Office;Utility;
 StartupNotify=true
+StartupWMClass=MOUSSAHAMDI Notebook
 EOF
 
 update-desktop-database "${APPS_DIR}" >/dev/null 2>&1 || true
