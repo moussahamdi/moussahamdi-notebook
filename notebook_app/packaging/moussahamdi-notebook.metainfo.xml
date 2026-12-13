@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.moussahamdi.notebook</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <name>MOUSSAHAMDI Notebook</name>
+  <name xml:lang="ar">مفكرة MOUSSAHAMDI</name>
+  <summary>Smart forum-style offline desktop notebook with 13 specialized note types</summary>
+  <summary xml:lang="ar">المفكرة الذكية المجانية بنظام المنتديات و13 نوعًا من الملاحظات</summary>
+  <developer id="com.moussahamdi">
+    <name>Moussa Hamdi</name>
+  </developer>
+  <description>
+    <p>
+      MOUSSAHAMDI Notebook 1.5.0 Gold is a standalone offline-first forum-style desktop notebook
+      featuring 13 specialized note types, 6-view calendar, interactive map picker, currency and
+      unit converters, studio-clean voice recording with sequential audio radio, high-performance
+      indexed SQLite engine (WAL), 6 languages with full Arabic RTL support, and 12 WCAG themes.
+    </p>
+  </description>
+  <launchable type="desktop-id">moussahamdi-notebook.desktop</launchable>
+  <icon type="stock">moussahamdi-notebook</icon>
+  <categories>
+    <category>Office</category>
+    <category>Utility</category>
+  </categories>
+  <url type="homepage">https://www.moussahamdi.com</url>
+  <url type="bugtracker">https://github.com/moussahamdi/moussahamdi-notebook/issues</url>
+  <releases>
+    <release version="1.5.0" date="2026-12-13">
+      <description>
+        <p>Cleaner workspace with collapsible sections, studio-clean PCM voice recording, and reliable audio radio.</p>
+      </description>
+    </release>
+  </releases>
+  <content_rating type="oars-1.1" />
+</component>

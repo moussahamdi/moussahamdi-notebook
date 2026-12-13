@@ -46,12 +46,16 @@ if command -v dpkg-deb >/dev/null 2>&1; then
              "${DEB_ROOT}/opt/moussahamdi-notebook" \
              "${DEB_ROOT}/usr/bin" \
              "${DEB_ROOT}/usr/share/applications" \
-             "${DEB_ROOT}/usr/share/icons/hicolor/512x512/apps"
+             "${DEB_ROOT}/usr/share/metainfo" \
+             "${DEB_ROOT}/usr/share/icons/hicolor/512x512/apps" \
+             "${DEB_ROOT}/usr/share/icons/hicolor/scalable/apps"
 
     cp -a "${BUNDLE_DIR}/." "${DEB_ROOT}/opt/moussahamdi-notebook/"
     ln -sf "/opt/moussahamdi-notebook/MOUSSAHAMDI-Notebook" "${DEB_ROOT}/usr/bin/moussahamdi-notebook"
     cp -f "${PKG_DIR}/moussahamdi-notebook.desktop" "${DEB_ROOT}/usr/share/applications/moussahamdi-notebook.desktop"
+    cp -f "${PKG_DIR}/moussahamdi-notebook.metainfo.xml" "${DEB_ROOT}/usr/share/metainfo/moussahamdi-notebook.metainfo.xml"
     cp -f "${APP_DIR}/assets/icon.png" "${DEB_ROOT}/usr/share/icons/hicolor/512x512/apps/moussahamdi-notebook.png"
+    cp -f "${APP_DIR}/assets/icon.svg" "${DEB_ROOT}/usr/share/icons/hicolor/scalable/apps/moussahamdi-notebook.svg"
 
     cat > "${DEB_ROOT}/DEBIAN/control" <<EOF
 Package: moussahamdi-notebook
@@ -81,7 +85,9 @@ Name:           moussahamdi-notebook
 Version:        ${VERSION}
 Release:        1%{?dist}
 Summary:        MOUSSAHAMDI Notebook 1.5.0 Gold — Smart Forum-Style Desktop Notebook
-License:        Freeware
+License:        LicenseRef-Freeware
+Vendor:         Moussa Hamdi
+Packager:       Moussa Hamdi <https://www.moussahamdi.com>
 URL:            https://www.moussahamdi.com
 AutoReqProv:    no
 %define debug_package %{nil}
@@ -91,17 +97,29 @@ MOUSSAHAMDI Notebook 1.5.0 Gold — Smart forum-style desktop notebook with 13 s
 note types, 6 languages (RTL/LTR), and 12 WCAG themes from www.moussahamdi.com.
 
 %install
-mkdir -p %{buildroot}/opt/moussahamdi-notebook %{buildroot}/usr/bin %{buildroot}/usr/share/applications %{buildroot}/usr/share/icons/hicolor/512x512/apps
+mkdir -p %{buildroot}/opt/moussahamdi-notebook %{buildroot}/usr/bin %{buildroot}/usr/share/applications %{buildroot}/usr/share/metainfo %{buildroot}/usr/share/icons/hicolor/512x512/apps %{buildroot}/usr/share/icons/hicolor/scalable/apps
 cp -a "${BUNDLE_DIR}/." %{buildroot}/opt/moussahamdi-notebook/
 ln -sf /opt/moussahamdi-notebook/MOUSSAHAMDI-Notebook %{buildroot}/usr/bin/moussahamdi-notebook
 cp -f "${PKG_DIR}/moussahamdi-notebook.desktop" %{buildroot}/usr/share/applications/moussahamdi-notebook.desktop
+cp -f "${PKG_DIR}/moussahamdi-notebook.metainfo.xml" %{buildroot}/usr/share/metainfo/moussahamdi-notebook.metainfo.xml
 cp -f "${APP_DIR}/assets/icon.png" %{buildroot}/usr/share/icons/hicolor/512x512/apps/moussahamdi-notebook.png
+cp -f "${APP_DIR}/assets/icon.svg" %{buildroot}/usr/share/icons/hicolor/scalable/apps/moussahamdi-notebook.svg
+
+%post
+update-desktop-database /usr/share/applications >/dev/null 2>&1 || :
+gtk-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 || :
+
+%postun
+update-desktop-database /usr/share/applications >/dev/null 2>&1 || :
+gtk-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 || :
 
 %files
 /opt/moussahamdi-notebook
 /usr/bin/moussahamdi-notebook
 /usr/share/applications/moussahamdi-notebook.desktop
+/usr/share/metainfo/moussahamdi-notebook.metainfo.xml
 /usr/share/icons/hicolor/512x512/apps/moussahamdi-notebook.png
+/usr/share/icons/hicolor/scalable/apps/moussahamdi-notebook.svg
 EOF
     rpmbuild --define "_topdir ${RPM_TOP}" -bb "${RPM_TOP}/SPECS/moussahamdi-notebook.spec"
     find "${RPM_TOP}/RPMS" -name "*.rpm" ! -name "*debug*" -exec cp -f {} "${RELEASE_DIR}/MOUSSAHAMDI-Notebook-${VERSION}-Gold-Linux-${ARCH}.rpm" \;
@@ -111,12 +129,13 @@ fi
 if command -v appimagetool >/dev/null 2>&1; then
     APPDIR="${BUILD_DIR}/MOUSSAHAMDI-Notebook.AppDir"
     rm -rf "${APPDIR}"
-    mkdir -p "${APPDIR}/usr/bin"
+    mkdir -p "${APPDIR}/usr/bin" "${APPDIR}/usr/share/metainfo"
     cp -a "${BUNDLE_DIR}/." "${APPDIR}/usr/bin/"
     ln -sf MOUSSAHAMDI-Notebook "${APPDIR}/usr/bin/moussahamdi-notebook"
     cp -f "${APP_DIR}/assets/icon.png" "${APPDIR}/moussahamdi-notebook.png"
     cp -f "${APP_DIR}/assets/icon.png" "${APPDIR}/.DirIcon"
     cp -f "${PKG_DIR}/moussahamdi-notebook.desktop" "${APPDIR}/moussahamdi-notebook.desktop"
+    cp -f "${PKG_DIR}/moussahamdi-notebook.metainfo.xml" "${APPDIR}/usr/share/metainfo/moussahamdi-notebook.metainfo.xml"
     cat > "${APPDIR}/AppRun" <<'EOF'
 #!/usr/bin/env bash
 HERE="$(dirname "$(readlink -f "${0}")")"

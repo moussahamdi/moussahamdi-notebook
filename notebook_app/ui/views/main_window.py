@@ -1245,7 +1245,9 @@ class NotebookMessengerWindow(QMainWindow):
     def _on_relayout_timeout(self) -> None:
         if self._closing:
             return
-        if self.current_view in ("forum", "section", "tag"):
+        if self.current_view in ("forum", "section", "tag") and self._layout_signature != (
+            self._section_columns(), self._note_columns()
+        ):
             self.reload()
 
     def closeEvent(self, event) -> None:
@@ -2262,6 +2264,8 @@ class NotebookMessengerWindow(QMainWindow):
                 pass
 
     def reload(self) -> None:
+        if hasattr(self, "_relayout_timer"):
+            self._relayout_timer.stop()
         self._clear_content()
         self._rebuild_breadcrumbs()
         self._rebuild_sidebar_tree()
