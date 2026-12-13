@@ -1486,18 +1486,38 @@ def test_radio_reliability_and_ffmpeg_log_suppression() -> None:
             win.audio.playback_error.connect(lambda msg, _it: errors.append(msg))
             win.audio.duration_discovered.connect(lambda aid, d: discovered.append((aid, d)))
 
+            import time as _time
+
+            def _wait_until(pred, timeout_ms: int = 4000) -> bool:
+                deadline = _time.monotonic() + (timeout_ms / 1000.0)
+                while _time.monotonic() < deadline:
+                    app.processEvents()
+                    if pred():
+                        return True
+                    loop_w = QEventLoop()
+                    QTimer.singleShot(30, loop_w.quit)
+                    loop_w.exec()
+                app.processEvents()
+                return bool(pred())
+
             assert win.audio.start_radio(full_feed, 1)  # start directly on corrupt clip
-            loop = QEventLoop()
-            QTimer.singleShot(900, loop.quit)
-            loop.exec()
+            _wait_until(
+                lambda: bool(errors)
+                and win.audio.current_item is not None
+                and win.audio.current_item["id"] == au_old["id"],
+                timeout_ms=4000,
+            )
             assert errors, "Corrupt clip must emit playback_error"
             assert win.audio.current_item is not None and win.audio.current_item["id"] == au_old["id"], (
                 f"Radio must auto-skip corrupt clip to next valid clip, got {win.audio.current_item}"
             )
             # Wait for au_old to finish and verify end-of-queue + duration discovery
-            loop2 = QEventLoop()
-            QTimer.singleShot(600, loop2.quit)
-            loop2.exec()
+            _wait_until(
+                lambda: win.audio.finished_queue
+                and not win.audio.is_playing
+                and any(aid == au_old["id"] and dur > 0 for aid, dur in discovered),
+                timeout_ms=4000,
+            )
             assert win.audio.finished_queue and not win.audio.is_playing
             assert any(aid == au_old["id"] and dur > 0 for aid, dur in discovered), discovered
             # Pressing Play on Radio bar after end-of-queue restarts cleanly from track 0 (newest)
