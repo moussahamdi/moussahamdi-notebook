@@ -20,6 +20,7 @@ from notebook_app.core.database import DatabaseManager
 from notebook_app.models import (
     AppointmentProfile,
     AppSetting,
+    AudioAttachment,
     BioProfile,
     BioTemplate,
     BookmarkProfile,
@@ -35,6 +36,8 @@ from notebook_app.models import (
     CurrencyRate,
     EngineeringProfile,
     EnvironmentProfile,
+    FavoriteList,
+    FavoriteListItem,
     ForumSection,
     LocationPoint,
     LocationProfile,
@@ -55,6 +58,7 @@ from notebook_app.services.unit_service import UnitService
 from notebook_app.services.validators import (
     COMPOUND_TITLE_MAX_WORDS,
     COVER_PRESETS,
+    WINDOW_PATTERNS,
     DEFAULT_BIO_TEMPLATES,
     DEFAULT_PAGE_SIZE,
     IMAGE_CAPTION_MAX_WORDS,
@@ -89,6 +93,7 @@ from notebook_app.services.validators import (
     validate_bookmark_payload,
     validate_citation_payload,
     validate_comparison_payload,
+    validate_contact_payload,
     validate_engineering_payload,
     validate_environment_payload,
     validate_location_payload,
@@ -197,7 +202,7 @@ def _text_columns(model):
 
 
 class NoteService:
-    """High-level domain service for MOUSSAHAMDI Notebook 1.3.0 Gold."""
+    """High-level domain service for MOUSSAHAMDI Notebook 1.5.0 Gold."""
 
     def __init__(self, db: DatabaseManager):
         self.db = db
@@ -236,13 +241,58 @@ class NoteService:
         src = Path(source_path).expanduser()
         if not src.exists() or not src.is_file():
             raise ValueError("COVER_FILE_NOT_FOUND")
+        old_fn = self.get_setting("cover_custom_file", "")
         ext = src.suffix.lower() or ".png"
         fn = f"cover_{uuid.uuid4().hex[:10]}{ext}"
         dst = self.db.covers_dir / fn
         shutil.copy2(src, dst)
         self.set_setting("cover_mode", "custom")
         self.set_setting("cover_custom_file", fn)
+        if old_fn and old_fn != fn:
+            try:
+                (self.db.covers_dir / old_fn).unlink(missing_ok=True)
+            except OSError:
+                pass
         return self.get_cover_config()
+
+    # ------------------------------------------------------------------
+    # Full-Window Background Pattern Settings
+    # ------------------------------------------------------------------
+    def get_pattern_config(self) -> dict[str, str]:
+        mode = self.get_setting("window_pattern_mode", "preset")
+        preset = self.get_setting("window_pattern_preset", "geometric")
+        if preset not in WINDOW_PATTERNS:
+            preset = "geometric"
+        custom_fn = self.get_setting("window_pattern_custom_file", "")
+        custom_path = str(self.db.covers_dir / custom_fn) if custom_fn else ""
+        if mode == "custom" and (not custom_fn or not Path(custom_path).exists()):
+            mode = "preset"
+        return {"mode": mode, "preset": preset, "custom_path": custom_path}
+
+    def set_pattern_preset(self, preset_key: str) -> dict[str, str]:
+        if preset_key not in WINDOW_PATTERNS:
+            preset_key = "geometric"
+        self.set_setting("window_pattern_mode", "preset")
+        self.set_setting("window_pattern_preset", preset_key)
+        return self.get_pattern_config()
+
+    def set_custom_pattern(self, source_path: str | Path) -> dict[str, str]:
+        src = Path(source_path).expanduser()
+        if not src.exists() or not src.is_file():
+            raise ValueError("PATTERN_FILE_NOT_FOUND")
+        old_fn = self.get_setting("window_pattern_custom_file", "")
+        ext = src.suffix.lower() or ".png"
+        fn = f"pattern_{uuid.uuid4().hex[:10]}{ext}"
+        dst = self.db.covers_dir / fn
+        shutil.copy2(src, dst)
+        self.set_setting("window_pattern_mode", "custom")
+        self.set_setting("window_pattern_custom_file", fn)
+        if old_fn and old_fn != fn:
+            try:
+                (self.db.covers_dir / old_fn).unlink(missing_ok=True)
+            except OSError:
+                pass
+        return self.get_pattern_config()
 
     # ------------------------------------------------------------------
     # Images Management (Max 2 per Note, 5-word caption)
@@ -251,7 +301,9 @@ class NoteService:
         if image_paths is None:
             return None
         specs: list[dict[str, str]] = []
-        for item in image_paths[:MAX_IMAGES_PER_NOTE]:
+        for item in image_paths:
+            if len(specs) >= MAX_IMAGES_PER_NOTE:
+                break
             if isinstance(item, (str, Path)):
                 p = str(item).strip()
                 if p:
@@ -269,18 +321,24 @@ class NoteService:
                     })
         return specs
 
-    def _store_image_file(self, raw_path: str) -> str:
-        p = Path(raw_path)
-        if p.parent == self.db.images_dir and p.exists():
-            return p.name
-        if not p.is_absolute() and (self.db.images_dir / raw_path).exists():
-            return raw_path
+    def _store_image_file(self, raw_path: str) -> tuple[str, bool]:
+        p = Path(raw_path).expanduser()
+        img_dir_res = self.db.images_dir.resolve()
+        try:
+            if p.exists() and p.is_file() and p.resolve().parent == img_dir_res:
+                return p.name, False
+        except OSError:
+            pass
+        if not p.is_absolute() and p.name == raw_path:
+            cand = self.db.images_dir / p.name
+            if cand.exists() and cand.is_file():
+                return p.name, False
         if p.exists() and p.is_file():
             ext = p.suffix.lower() or ".png"
             fn = f"img_{uuid.uuid4().hex[:12]}{ext}"
             shutil.copy2(p, self.db.images_dir / fn)
-            return fn
-        return p.name
+            return fn, True
+        raise ValueError("IMAGE_FILE_NOT_FOUND")
 
     def _cleanup_orphan_image_file(self, filename: str) -> None:
         if not filename:
@@ -295,16 +353,32 @@ class NoteService:
                 except OSError:
                     pass
 
-    def _sync_note_images(self, s, note_id: int, specs: list[dict[str, str]]) -> None:
+    def _cleanup_orphan_audio_file(self, filename: str) -> None:
+        if not filename:
+            return
+        with self.db.session() as s:
+            still_used = s.scalar(select(AudioAttachment.id).where(AudioAttachment.filename == filename).limit(1))
+        if still_used is None:
+            target = self.db.audio_dir / filename
+            if target.exists():
+                try:
+                    target.unlink()
+                except OSError:
+                    pass
+
+    def _sync_note_images(self, s, note_id: int, specs: list[dict[str, str]]) -> tuple[list[str], list[str]]:
         old_rows = s.scalars(select(NoteImage).where(NoteImage.note_id == int(note_id))).all()
         old_names = {r.filename for r in old_rows}
         for r in old_rows:
             s.delete(r)
         s.flush()
         new_names: set[str] = set()
+        newly_created: list[str] = []
         for idx, sp in enumerate(specs[:MAX_IMAGES_PER_NOTE]):
-            fn = self._store_image_file(sp["path"])
+            fn, created = self._store_image_file(sp["path"])
             new_names.add(fn)
+            if created:
+                newly_created.append(fn)
             s.add(
                 NoteImage(
                     note_id=int(note_id),
@@ -318,14 +392,8 @@ class NoteService:
                 )
             )
         s.flush()
-        for removed in old_names - new_names:
-            target = self.db.images_dir / removed
-            other = s.scalar(select(NoteImage.id).where(NoteImage.filename == removed).limit(1))
-            if other is None and target.exists():
-                try:
-                    target.unlink()
-                except OSError:
-                    pass
+        removed = list(old_names - new_names)
+        return removed, newly_created
 
     def _serialize_image(self, im: NoteImage) -> dict[str, Any]:
         full_p = self.db.images_dir / im.filename
@@ -344,13 +412,27 @@ class NoteService:
             "descriptor_summary": " • ".join(x for x in meta_parts if x.strip()),
         }
 
-    def _serialize_comment(self, c: NoteComment) -> dict[str, Any]:
+    def _serialize_comment(self, c: NoteComment, audio_attachments: list[dict[str, Any]] | None = None) -> dict[str, Any]:
         return {
             "id": int(c.id),
             "note_id": int(c.note_id),
             "icon": c.icon or "💬",
             "body": c.body,
+            "audio_attachments": audio_attachments or [],
             "updated_at": self._format_ts(c.updated_at or c.created_at),
+        }
+
+    def _serialize_audio(self, a: AudioAttachment) -> dict[str, Any]:
+        full_p = self.db.audio_dir / a.filename
+        return {
+            "id": int(a.id),
+            "note_id": int(a.note_id),
+            "comment_id": int(a.comment_id) if a.comment_id is not None else None,
+            "filename": a.filename,
+            "path": str(full_p),
+            "title": a.title or "",
+            "duration_ms": int(a.duration_ms or 0),
+            "created_at": self._format_ts(a.created_at),
         }
 
     # ------------------------------------------------------------------
@@ -374,7 +456,9 @@ class NoteService:
                         NoteImage.object_properties, NoteImage.filename, Note.body, Note.tags,
                     )]
                 ))
-            imgs = s.scalars(stmt.order_by(NoteImage.id.desc()).limit(max(1, int(limit)) * 5)).all()
+            cap = max(1, int(limit)) * 5
+            imgs = s.scalars(stmt.order_by(NoteImage.id.desc()).limit(cap)).all()
+            sql_total = int(s.scalar(select(func.count()).select_from(stmt.subquery())) or 0) if (not q_l or len(imgs) >= cap) else len(imgs)
             note_ids = sorted({int(im.note_id) for im in imgs})
             notes = [n for i in range(0, len(note_ids), _IN_CHUNK)
                      for n in s.scalars(select(Note).where(Note.id.in_(note_ids[i:i + _IN_CHUNK]))).all()]
@@ -398,7 +482,7 @@ class NoteService:
             ser["section_id"] = note_row["section_id"]
             ser["section_name"] = note_row["section_name"]
             results.append(ser)
-        results.total = len(results)
+        results.total = sql_total if not q_l else max(len(results), sql_total if len(imgs) >= cap else len(results))
         del results[max(1, int(limit)):]
         return results
 
@@ -566,19 +650,22 @@ class NoteService:
         description: str = "",
         parent_id: int | None = None,
         accepts_notes: bool = True,
-        icon: str = "📁",
+        icon: str | None = None,
     ) -> dict[str, Any]:
         clean_name = (name or "").strip()
         if not clean_name:
             raise ValueError("SECTION_NAME_REQUIRED")
         now = datetime.now(timezone.utc)
         with self.db.session() as s:
-            siblings = s.scalars(select(ForumSection).where(ForumSection.parent_id == parent_id)).all()
+            pid = int(parent_id) if parent_id is not None else None
+            if pid is not None and s.get(ForumSection, pid) is None:
+                raise ValueError("SECTION_NOT_FOUND")
+            siblings = s.scalars(select(ForumSection).where(ForumSection.parent_id == pid)).all()
             next_order = max((int(x.sort_order) for x in siblings), default=-1) + 1
             sec = ForumSection(
                 name=clean_name,
                 description=(description or "").strip(),
-                parent_id=int(parent_id) if parent_id is not None else None,
+                parent_id=pid,
                 accepts_notes=bool(accepts_notes),
                 icon=(icon or "").strip() or ("📝" if accepts_notes else "📁"),
                 sort_order=next_order,
@@ -615,9 +702,18 @@ class NoteService:
             if description is not None:
                 sec.description = description.strip()
             if update_parent:
-                if parent_id is not None and int(parent_id) == int(section_id):
-                    raise ValueError("SECTION_SELF_PARENT")
-                sec.parent_id = int(parent_id) if parent_id is not None else None
+                if parent_id is not None:
+                    pid = int(parent_id)
+                    if pid == int(section_id):
+                        raise ValueError("SECTION_SELF_PARENT")
+                    if s.get(ForumSection, pid) is None:
+                        raise ValueError("SECTION_NOT_FOUND")
+                    all_secs = s.scalars(select(ForumSection)).all()
+                    if pid in self._collect_descendant_ids(int(section_id), all_secs):
+                        raise ValueError("SECTION_CYCLE_NOT_ALLOWED")
+                    sec.parent_id = pid
+                else:
+                    sec.parent_id = None
             if accepts_notes is not None:
                 sec.accepts_notes = bool(accepts_notes)
             if icon is not None and icon.strip():
@@ -717,35 +813,32 @@ class NoteService:
     def _sync_contact_data(self, s, note_id: int, contact_data: dict[str, Any] | None) -> None:
         if contact_data is None:
             return
+        clean = validate_contact_payload(contact_data)
         now = datetime.now(timezone.utc)
         existing = s.scalars(select(ContactProfile).where(ContactProfile.note_id == int(note_id))).first()
-        lat = contact_data.get("latitude")
-        lng = contact_data.get("longitude")
-        clean_lat = float(lat) if lat not in (None, "") else None
-        clean_lng = float(lng) if lng not in (None, "") else None
         if existing is None:
             existing = ContactProfile(
                 note_id=int(note_id),
-                full_name=str(contact_data.get("full_name") or "").strip(),
-                email=str(contact_data.get("email") or "").strip(),
-                home_address=str(contact_data.get("home_address") or "").strip(),
-                work_address=str(contact_data.get("work_address") or "").strip(),
-                latitude=clean_lat,
-                longitude=clean_lng,
-                notes=str(contact_data.get("notes") or "").strip(),
+                full_name=clean["full_name"],
+                email=clean["email"],
+                home_address=clean["home_address"],
+                work_address=clean["work_address"],
+                latitude=clean["latitude"],
+                longitude=clean["longitude"],
+                notes=clean["notes"],
                 created_at=now,
                 updated_at=now,
             )
             s.add(existing)
             s.flush()
         else:
-            existing.full_name = str(contact_data.get("full_name") or "").strip()
-            existing.email = str(contact_data.get("email") or "").strip()
-            existing.home_address = str(contact_data.get("home_address") or "").strip()
-            existing.work_address = str(contact_data.get("work_address") or "").strip()
-            existing.latitude = clean_lat
-            existing.longitude = clean_lng
-            existing.notes = str(contact_data.get("notes") or "").strip()
+            existing.full_name = clean["full_name"]
+            existing.email = clean["email"]
+            existing.home_address = clean["home_address"]
+            existing.work_address = clean["work_address"]
+            existing.latitude = clean["latitude"]
+            existing.longitude = clean["longitude"]
+            existing.notes = clean["notes"]
             existing.updated_at = now
             for old_p in s.scalars(select(ContactPhone).where(ContactPhone.contact_id == int(existing.id))).all():
                 s.delete(old_p)
@@ -753,21 +846,17 @@ class NoteService:
                 s.delete(old_w)
             s.flush()
 
-        for idx, ph in enumerate(contact_data.get("phones") or []):
-            num = str(ph.get("phone_number") or "").strip()
-            if num:
-                s.add(ContactPhone(contact_id=int(existing.id), label=str(ph.get("label") or "Mobile").strip(), phone_number=num, sort_order=idx))
-        for idx, ws in enumerate(contact_data.get("websites") or []):
-            u = str(ws.get("url") or "").strip()
-            if u:
-                s.add(ContactWebsite(contact_id=int(existing.id), label=str(ws.get("label") or "Website").strip(), url=normalize_bookmark_url(u), sort_order=idx))
+        for idx, ph in enumerate(clean["phones"]):
+            s.add(ContactPhone(contact_id=int(existing.id), label=ph["label"], phone_number=ph["phone_number"], sort_order=idx))
+        for idx, ws in enumerate(clean["websites"]):
+            s.add(ContactWebsite(contact_id=int(existing.id), label=ws["label"], url=ws["url"], sort_order=idx))
         s.flush()
 
     @staticmethod
     def _location_search_blob(ld: dict[str, Any] | None) -> str:
         if not ld:
             return ""
-        pts = " ".join(f"{p['latitude']},{p['longitude']} {p.get('label', '')}" for p in ld.get("points") or [])
+        pts = " ".join(f"{p['latitude']},{p['longitude']} {p['latitude']} {p['longitude']} {p.get('label', '')}" for p in ld.get("points") or [])
         return " ".join(x for x in [
             ld.get("geometry_type", ""), ld.get("address_text", ""),
             ld.get("resolved_address", ""), ld.get("contact_title", ""), ld.get("notes", ""), pts,
@@ -776,16 +865,29 @@ class NoteService:
     def _load_location_data_map(
         self, s, notes_by_id, contact_map: dict[int, dict[str, Any]], ids=None
     ) -> tuple[dict[int, dict[str, Any]], dict[int, list[dict[str, Any]]]]:
-        stmt = select(LocationProfile)
-        if ids is not None:
+        if ids is None:
+            profiles = s.scalars(select(LocationProfile)).all()
+        else:
             id_list = [int(i) for i in ids]
-            # a contact on the page also needs the locations that point at it
-            stmt = stmt.where(or_(LocationProfile.note_id.in_(id_list), LocationProfile.contact_note_id.in_(id_list)))
-        profiles = s.scalars(stmt).all()
+            if not id_list:
+                return {}, {}
+            seen_lp: dict[int, LocationProfile] = {}
+            for i in range(0, len(id_list), _IN_CHUNK):
+                chunk_ids = id_list[i:i + _IN_CHUNK]
+                for lp in s.scalars(
+                    select(LocationProfile).where(
+                        or_(LocationProfile.note_id.in_(chunk_ids), LocationProfile.contact_note_id.in_(chunk_ids))
+                    )
+                ).all():
+                    seen_lp[int(lp.id)] = lp
+            profiles = list(seen_lp.values())
         if ids is not None:
             need = {int(lp.contact_note_id) for lp in profiles if lp.contact_note_id is not None} - set(contact_map)
             if need:
                 contact_map.update(self._load_contact_data_map(s, need))
+        ref_nids = {int(lp.note_id) for lp in profiles} | {int(lp.contact_note_id) for lp in profiles if lp.contact_note_id is not None}
+        if ref_nids:
+            notes_by_id.prefetch(ref_nids)
         pids = None if ids is None else [int(p.id) for p in profiles]
         pts = s.scalars(self._scoped(select(LocationPoint), LocationPoint.location_id, pids).order_by(LocationPoint.sort_order.asc(), LocationPoint.id.asc())).all()
         pts_map: dict[int, list[dict[str, Any]]] = {}
@@ -836,10 +938,19 @@ class NoteService:
                 })
         return out, linked_by_contact
 
+    def _valid_note_fk(self, s, owner_note_id: int, target_id: int | None) -> int | None:
+        if target_id is None:
+            return None
+        tid = int(target_id)
+        if tid == int(owner_note_id) or s.get(Note, tid) is None:
+            return None
+        return tid
+
     def _sync_location_data(self, s, note_id: int, location_data: dict[str, Any] | None) -> None:
         if location_data is None:
             return
         clean = validate_location_payload(location_data)
+        cid = self._valid_note_fk(s, note_id, clean["contact_note_id"])
         now = datetime.now(timezone.utc)
         existing = s.scalars(select(LocationProfile).where(LocationProfile.note_id == int(note_id))).first()
         if existing is None:
@@ -847,7 +958,7 @@ class NoteService:
                 note_id=int(note_id),
                 geometry_type=clean["geometry_type"],
                 address_text=clean["address_text"],
-                contact_note_id=clean["contact_note_id"],
+                contact_note_id=cid,
                 address_slot=clean["address_slot"],
                 notes=clean["notes"],
                 created_at=now,
@@ -858,7 +969,7 @@ class NoteService:
         else:
             existing.geometry_type = clean["geometry_type"]
             existing.address_text = clean["address_text"]
-            existing.contact_note_id = clean["contact_note_id"]
+            existing.contact_note_id = cid
             existing.address_slot = clean["address_slot"]
             existing.notes = clean["notes"]
             existing.updated_at = now
@@ -1077,7 +1188,9 @@ class NoteService:
 
     def _load_appointment_data_map(self, s, notes_by_id, ids=None) -> dict[int, dict[str, Any]]:
         out: dict[int, dict[str, Any]] = {}
-        for ap in s.scalars(self._scoped(select(AppointmentProfile), AppointmentProfile.note_id, ids)).all():
+        rows = s.scalars(self._scoped(select(AppointmentProfile), AppointmentProfile.note_id, ids)).all()
+        notes_by_id.prefetch(int(ap.linked_note_id) for ap in rows if ap.linked_note_id is not None)
+        for ap in rows:
             ln_id = int(ap.linked_note_id) if ap.linked_note_id is not None else None
             ln_title = first_n_words(notes_by_id[ln_id].body, COMPOUND_TITLE_MAX_WORDS) if (ln_id is not None and ln_id in notes_by_id) else ""
             st = ap.start_at if ap.start_at.tzinfo else ap.start_at.replace(tzinfo=timezone.utc)
@@ -1154,27 +1267,49 @@ class NoteService:
 
     def _load_related_notes_map(self, s, notes_by_id, ids=None) -> dict[int, list[dict[str, Any]]]:
         out: dict[int, list[dict[str, Any]]] = {}
-        stmt = select(CompoundNoteLink)
-        if ids is not None:
+        seen_pairs: dict[int, set[int]] = {}
+        if ids is None:
+            links = s.scalars(select(CompoundNoteLink)).all()
+        else:
             id_list = [int(i) for i in ids]
-            stmt = stmt.where(or_(CompoundNoteLink.source_note_id.in_(id_list), CompoundNoteLink.target_note_id.in_(id_list)))
-        for lk in s.scalars(stmt).all():
+            if not id_list:
+                return {}
+            seen_lk: dict[int, CompoundNoteLink] = {}
+            for i in range(0, len(id_list), _IN_CHUNK):
+                chunk_ids = id_list[i:i + _IN_CHUNK]
+                for lk in s.scalars(
+                    select(CompoundNoteLink).where(
+                        or_(CompoundNoteLink.source_note_id.in_(chunk_ids), CompoundNoteLink.target_note_id.in_(chunk_ids))
+                    )
+                ).all():
+                    seen_lk[int(lk.id)] = lk
+            links = list(seen_lk.values())
+        notes_by_id.prefetch(x for lk in links for x in (int(lk.source_note_id), int(lk.target_note_id)))
+        for lk in links:
             a, b = int(lk.source_note_id), int(lk.target_note_id)
-            if b in notes_by_id:
+            if b in notes_by_id and b not in seen_pairs.setdefault(a, set()):
+                seen_pairs[a].add(b)
                 out.setdefault(a, []).append({"note_id": b, "title": first_n_words(notes_by_id[b].body, 10), "note_type": notes_by_id[b].note_type})
-            if a in notes_by_id:
+            if a in notes_by_id and a not in seen_pairs.setdefault(b, set()):
+                seen_pairs[b].add(a)
                 out.setdefault(b, []).append({"note_id": a, "title": first_n_words(notes_by_id[a].body, 10), "note_type": notes_by_id[a].note_type})
         return out
 
     def _sync_related_compound_notes(self, s, note_id: int, related_note_ids: list[int] | None) -> None:
         if related_note_ids is None:
             return
-        for old in s.scalars(select(CompoundNoteLink).where(CompoundNoteLink.source_note_id == int(note_id))).all():
+        nid = int(note_id)
+        for old in s.scalars(
+            select(CompoundNoteLink).where(or_(CompoundNoteLink.source_note_id == nid, CompoundNoteLink.target_note_id == nid))
+        ).all():
             s.delete(old)
         s.flush()
-        for tid in related_note_ids:
-            if int(tid) != int(note_id) and s.get(Note, int(tid)) is not None:
-                s.add(CompoundNoteLink(source_note_id=int(note_id), target_note_id=int(tid)))
+        seen_tids: set[int] = set()
+        for raw_tid in related_note_ids:
+            tid = int(raw_tid)
+            if tid != nid and tid not in seen_tids and s.get(Note, tid) is not None:
+                seen_tids.add(tid)
+                s.add(CompoundNoteLink(source_note_id=nid, target_note_id=tid))
         s.flush()
 
 
@@ -1212,8 +1347,10 @@ class NoteService:
 
     def set_manual_rate(self, code: str, rate_to_usd: float) -> dict[str, Any]:
         c, r = (code or "").strip().upper(), float(rate_to_usd)
-        if not c or r <= 0:
+        if not c or len(c) > 12 or not math.isfinite(r) or r <= 0:
             raise ValueError("INVALID_CURRENCY_RATE")
+        if c == "USD" and abs(r - 1.0) > 1e-9:
+            raise ValueError("CANNOT_OVERRIDE_USD_BASE")
         now = datetime.now(timezone.utc)
         with self.db.session() as s:
             row = s.get(CurrencyRate, c)
@@ -1224,10 +1361,11 @@ class NoteService:
         return {"code": c, "rate_to_usd": r, "is_manual": True, "updated_at": self._format_ts(now)}
 
     def refresh_rates_online(self, timeout: int = 6) -> dict[str, Any]:
-        req = urllib.request.Request("https://open.er-api.com/v6/latest/USD", headers={"User-Agent": "MOUSSAHAMDI-Notebook/1.3.0"})
+        req = urllib.request.Request("https://open.er-api.com/v6/latest/USD", headers={"User-Agent": "MOUSSAHAMDI-Notebook/1.5.0"})
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            raw_rates = (json.loads(resp.read().decode("utf-8"))).get("rates") or {}
-        if not raw_rates:
+            payload = json.loads(resp.read().decode("utf-8"))
+        raw_rates = payload.get("rates") if isinstance(payload, dict) else None
+        if not isinstance(raw_rates, dict) or not raw_rates:
             raise ValueError("EMPTY_EXCHANGE_RATES")
         now, count = datetime.now(timezone.utc), 0
         with self.db.session() as s:
@@ -1237,7 +1375,7 @@ class NoteService:
                     rv = float(val)
                 except (TypeError, ValueError):
                     continue
-                if rv <= 0 or len(c) > 10:
+                if not c or not math.isfinite(rv) or rv <= 0 or len(c) > 10:
                     continue
                 row = s.get(CurrencyRate, c)
                 if row is None:
@@ -1284,20 +1422,21 @@ class NoteService:
                 out.append({"id": int(row.id), "name": row.name, "domain": row.domain or "custom", "fields": fields, "is_builtin": False})
         return out
 
-    def save_bio_template(self, name: str, fields: list[dict[str, Any]], domain: str = "custom") -> dict[str, Any]:
+    def save_bio_template(self, name: str, fields: list[dict[str, Any]] | None, domain: str | None = "custom") -> dict[str, Any]:
         clean_name = (name or "").strip()
         if not clean_name:
             raise ValueError("TEMPLATE_NAME_REQUIRED")
-        clean_fields = [{"name": str(f.get("name") or "").strip(), "unit": str(f.get("unit") or "").strip(), "category": str(f.get("category") or "").strip()} for f in fields if str(f.get("name") or "").strip()]
+        clean_domain = (domain or "custom").strip() or "custom"
+        clean_fields = [{"name": str(f.get("name") or "").strip(), "unit": str(f.get("unit") or "").strip(), "category": str(f.get("category") or "").strip()} for f in (fields or []) if str(f.get("name") or "").strip()]
         raw = json.dumps(clean_fields, ensure_ascii=False)
         with self.db.session() as s:
             existing = s.scalars(select(BioTemplate).where(BioTemplate.name == clean_name)).first()
             if existing is None:
-                row = BioTemplate(name=clean_name, domain=domain, fields_json=raw)
+                row = BioTemplate(name=clean_name, domain=clean_domain, fields_json=raw)
                 s.add(row); s.flush(); tid = int(row.id)
             else:
-                existing.domain, existing.fields_json = domain, raw; s.flush(); tid = int(existing.id)
-        return {"id": tid, "name": clean_name, "domain": domain, "fields": clean_fields, "is_builtin": False}
+                existing.domain, existing.fields_json = clean_domain, raw; s.flush(); tid = int(existing.id)
+        return {"id": tid, "name": clean_name, "domain": clean_domain, "fields": clean_fields, "is_builtin": False}
 
     @staticmethod
     def _meter_search_blob(md: dict[str, Any] | None) -> str:
@@ -1450,7 +1589,8 @@ class NoteService:
                 s.delete(old_r)
             s.flush()
         for idx, it in enumerate(clean["items"]):
-            s.add(ComparisonItem(comparison_id=int(existing.id), product_note_id=it["product_note_id"], name=it["name"], price=it["price"], currency=it["currency"], rating=it["rating"], is_recommended=it["is_recommended"], sort_order=idx))
+            pid = self._valid_note_fk(s, note_id, it["product_note_id"])
+            s.add(ComparisonItem(comparison_id=int(existing.id), product_note_id=pid, name=it["name"], price=it["price"], currency=it["currency"], rating=it["rating"], is_recommended=it["is_recommended"], sort_order=idx))
         for idx, rw in enumerate(clean["rows"]):
             s.add(ComparisonRow(comparison_id=int(existing.id), criterion=rw["criterion"], values_json=json.dumps(rw["values"], ensure_ascii=False), sort_order=idx))
         s.flush()
@@ -1465,7 +1605,9 @@ class NoteService:
 
     def _load_environment_data_map(self, s, notes_by_id, ids=None) -> dict[int, dict[str, Any]]:
         out: dict[int, dict[str, Any]] = {}
-        for ep in s.scalars(self._scoped(select(EnvironmentProfile), EnvironmentProfile.note_id, ids)).all():
+        rows = s.scalars(self._scoped(select(EnvironmentProfile), EnvironmentProfile.note_id, ids)).all()
+        notes_by_id.prefetch(int(ep.location_note_id) for ep in rows if ep.location_note_id is not None)
+        for ep in rows:
             def _j(raw, default):
                 try:
                     return json.loads(raw) if raw else default
@@ -1485,12 +1627,13 @@ class NoteService:
         if env_data is None:
             return
         clean, now = validate_environment_payload(env_data), datetime.now(timezone.utc)
+        lid = self._valid_note_fk(s, note_id, clean["location_note_id"])
         wj, waj, sj, cj = json.dumps(clean["weather"], ensure_ascii=False), json.dumps(clean["water"], ensure_ascii=False), json.dumps(clean["soil"], ensure_ascii=False), json.dumps(clean["custom_metrics"], ensure_ascii=False)
         existing = s.scalars(select(EnvironmentProfile).where(EnvironmentProfile.note_id == int(note_id))).first()
         if existing is None:
-            s.add(EnvironmentProfile(note_id=int(note_id), env_kind=clean["env_kind"], measured_at=clean["measured_at"], station_or_lab=clean["station_or_lab"], location_note_id=clean["location_note_id"], weather_json=wj, water_json=waj, soil_json=sj, custom_metrics_json=cj, notes=clean["notes"], created_at=now, updated_at=now))
+            s.add(EnvironmentProfile(note_id=int(note_id), env_kind=clean["env_kind"], measured_at=clean["measured_at"], station_or_lab=clean["station_or_lab"], location_note_id=lid, weather_json=wj, water_json=waj, soil_json=sj, custom_metrics_json=cj, notes=clean["notes"], created_at=now, updated_at=now))
         else:
-            existing.env_kind, existing.measured_at, existing.station_or_lab, existing.location_note_id, existing.weather_json, existing.water_json, existing.soil_json, existing.custom_metrics_json, existing.notes, existing.updated_at = clean["env_kind"], clean["measured_at"], clean["station_or_lab"], clean["location_note_id"], wj, waj, sj, cj, clean["notes"], now
+            existing.env_kind, existing.measured_at, existing.station_or_lab, existing.location_note_id, existing.weather_json, existing.water_json, existing.soil_json, existing.custom_metrics_json, existing.notes, existing.updated_at = clean["env_kind"], clean["measured_at"], clean["station_or_lab"], lid, wj, waj, sj, cj, clean["notes"], now
         s.flush()
 
     @staticmethod
@@ -1498,11 +1641,20 @@ class NoteService:
         if not bd:
             return ""
         ms = " ".join(f"{m.get('name', '')} {m.get('value_text', '')} {m.get('unit', '')} {m.get('note', '')}" for m in bd.get("measurements") or [])
-        return " ".join(x for x in [bd.get("experiment_code", ""), bd.get("replicate", ""), bd.get("species", ""), bd.get("stage", ""), bd.get("template_name", ""), bd.get("notes", ""), ms] if x).strip()
+        return " ".join(x for x in [
+            bd.get("experiment_code", ""), bd.get("replicate", ""), bd.get("species", ""),
+            bd.get("stage", ""), bd.get("measured_at", ""), bd.get("template_name", ""),
+            bd.get("location_title", ""), bd.get("env_title", ""), bd.get("procedure_title", ""),
+            bd.get("notes", ""), ms,
+        ] if x).strip()
 
     def _load_bio_data_map(self, s, notes_by_id, ids=None) -> dict[int, dict[str, Any]]:
         out: dict[int, dict[str, Any]] = {}
-        for bp in s.scalars(self._scoped(select(BioProfile), BioProfile.note_id, ids)).all():
+        rows = s.scalars(self._scoped(select(BioProfile), BioProfile.note_id, ids)).all()
+        notes_by_id.prefetch(
+            int(ref) for bp in rows for ref in (bp.location_note_id, bp.env_note_id, bp.procedure_note_id) if ref is not None
+        )
+        for bp in rows:
             try:
                 ms = json.loads(bp.measurements_json or "[]")
             except Exception:
@@ -1522,12 +1674,15 @@ class NoteService:
         if bio_data is None:
             return
         clean, now = validate_bio_payload(bio_data), datetime.now(timezone.utc)
+        lid = self._valid_note_fk(s, note_id, clean["location_note_id"])
+        eid = self._valid_note_fk(s, note_id, clean["env_note_id"])
+        pid = self._valid_note_fk(s, note_id, clean["procedure_note_id"])
         mj = json.dumps(clean["measurements"], ensure_ascii=False)
         existing = s.scalars(select(BioProfile).where(BioProfile.note_id == int(note_id))).first()
         if existing is None:
-            s.add(BioProfile(note_id=int(note_id), experiment_code=clean["experiment_code"], replicate=clean["replicate"], species=clean["species"], stage=clean["stage"], measured_at=clean["measured_at"], template_name=clean["template_name"], location_note_id=clean["location_note_id"], env_note_id=clean["env_note_id"], procedure_note_id=clean["procedure_note_id"], measurements_json=mj, notes=clean["notes"], created_at=now, updated_at=now))
+            s.add(BioProfile(note_id=int(note_id), experiment_code=clean["experiment_code"], replicate=clean["replicate"], species=clean["species"], stage=clean["stage"], measured_at=clean["measured_at"], template_name=clean["template_name"], location_note_id=lid, env_note_id=eid, procedure_note_id=pid, measurements_json=mj, notes=clean["notes"], created_at=now, updated_at=now))
         else:
-            existing.experiment_code, existing.replicate, existing.species, existing.stage, existing.measured_at, existing.template_name, existing.location_note_id, existing.env_note_id, existing.procedure_note_id, existing.measurements_json, existing.notes, existing.updated_at = clean["experiment_code"], clean["replicate"], clean["species"], clean["stage"], clean["measured_at"], clean["template_name"], clean["location_note_id"], clean["env_note_id"], clean["procedure_note_id"], mj, clean["notes"], now
+            existing.experiment_code, existing.replicate, existing.species, existing.stage, existing.measured_at, existing.template_name, existing.location_note_id, existing.env_note_id, existing.procedure_note_id, existing.measurements_json, existing.notes, existing.updated_at = clean["experiment_code"], clean["replicate"], clean["species"], clean["stage"], clean["measured_at"], clean["template_name"], lid, eid, pid, mj, clean["notes"], now
         s.flush()
 
     @staticmethod
@@ -1581,6 +1736,7 @@ class NoteService:
         engineering_data: dict[str, Any] | None = None,
         linked_locations: list[dict[str, Any]] | None = None,
         related_notes: list[dict[str, Any]] | None = None,
+        audio_attachments: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         tags_list = split_tags(n.tags or "")
         ts = n.updated_at or n.created_at
@@ -1618,6 +1774,7 @@ class NoteService:
             "engineering_data": engineering_data,
             "linked_locations": linked_locations or [],
             "related_notes": related_notes or [],
+            "audio_attachments": audio_attachments or [],
             "updated_at": self._format_ts(ts),
             "_raw_ts": ts,
         }
@@ -1650,6 +1807,14 @@ class NoteService:
             select(NoteImage).where(NoteImage.note_id.in_(ids)).order_by(NoteImage.sort_order.asc(), NoteImage.id.asc())
         ).all():
             imgs_by_note.setdefault(int(im.note_id), []).append(self._serialize_image(im))
+
+        audio_by_note: dict[int, list[dict[str, Any]]] = {}
+        for au in s.scalars(
+            select(AudioAttachment)
+            .where(AudioAttachment.note_id.in_(ids), AudioAttachment.comment_id.is_(None))
+            .order_by(AudioAttachment.created_at.desc(), AudioAttachment.id.desc())
+        ).all():
+            audio_by_note.setdefault(int(au.note_id), []).append(self._serialize_audio(au))
 
         lookup = _NoteLookup(s, notes)
         contact_map = self._load_contact_data_map(s, ids) if types & {"contact", "location"} else {}
@@ -1692,6 +1857,7 @@ class NoteService:
                 engineering_data=engineering_map.get(nid) if nt == "engineering" else None,
                 linked_locations=linked_locs_map.get(nid, []),
                 related_notes=related_map.get(nid, []),
+                audio_attachments=audio_by_note.get(nid, []),
             ))
         return out
 
@@ -1715,6 +1881,18 @@ class NoteService:
             linked_ids = select(link_col).where(link_col.is_not(None))
             hit_ids = select(Note.id).where(Note.id.in_(linked_ids)).where(_text_match(Note.body, token))
             selects.append(select(prof.note_id).where(link_col.in_(hit_ids)))
+        # LocationProfile inherits home_address / work_address from its linked ContactProfile
+        selects.append(
+            select(LocationProfile.note_id)
+            .join(ContactProfile, ContactProfile.note_id == LocationProfile.contact_note_id)
+            .where(or_(_text_match(ContactProfile.home_address, token), _text_match(ContactProfile.work_address, token)))
+        )
+        # LocationPoint lat,lng combined string (e.g. "29.96,31.25")
+        selects.append(
+            select(LocationProfile.note_id)
+            .join(LocationPoint, LocationPoint.location_id == LocationProfile.id)
+            .where(_text_match(cast(LocationPoint.latitude, String) + "," + cast(LocationPoint.longitude, String), token))
+        )
         return union_all(*selects).subquery().select()
 
     def _token_clause(self, token: str, sec_rows: list[dict[str, Any]]):
@@ -1749,8 +1927,13 @@ class NoteService:
         With a query, SQL narrows to candidates (LIKE superset) and Python applies the exact old rule.
         """
         query_l = (q or "").strip().lower()
-        t_filter = (tag_filter or "").strip().lower()
-        allowed = {str(t).strip().lower() for t in note_types if str(t).strip()} if note_types else None
+        t_filter = (tag_filter or "").strip().lstrip("#").strip().lower()
+        if note_types is not None:
+            allowed = {str(t).strip().lower() for t in note_types if str(t).strip()}
+            if not allowed:
+                return [], 0
+        else:
+            allowed = None
 
         conds = []
         if section_id is not None:
@@ -1769,16 +1952,18 @@ class NoteService:
         else:
             order_by = (Note.is_pinned.desc(), Note.updated_at.desc(), Note.id.desc())
 
-        win_end = None if limit is None else max(0, int(offset)) + max(0, int(limit))
+        clean_offset = max(0, int(offset))
+        clean_limit = None if limit is None else max(0, int(limit))
+        win_end = None if clean_limit is None else clean_offset + clean_limit
 
         with self.db.session() as s:
             if not query_l and not t_filter:
                 total = int(s.scalar(select(func.count()).select_from(Note).where(*conds)) or 0)
                 stmt = select(Note).where(*conds).order_by(*order_by)
-                if limit is not None:
-                    stmt = stmt.limit(int(limit))
-                if offset:
-                    stmt = stmt.offset(int(offset))
+                if clean_limit is not None:
+                    stmt = stmt.limit(clean_limit)
+                if clean_offset:
+                    stmt = stmt.offset(clean_offset)
                 return self._serialize_notes(s, s.scalars(stmt).all()), total
 
             # ---- candidate path (text / tag search) ----
@@ -1792,6 +1977,7 @@ class NoteService:
             cands = s.scalars(select(Note).where(*conds).order_by(*order_by).limit(_CANDIDATE_CAP)).all()
 
             kept: list[Note] = []
+            serialized_stage2: dict[int, dict[str, Any]] = {}
             if t_filter:
                 cands = [n for n in cands if any(t.lower() == t_filter for t in split_tags(n.tags or ""))]
             if not query_l:
@@ -1830,15 +2016,20 @@ class NoteService:
                         self._engineering_search_blob(row.get("engineering_data")),
                     ]).lower()
                     if query_l in hay:
-                        kept.append(undecided_by_id[int(row["id"])])
+                        rid = int(row["id"])
+                        serialized_stage2[rid] = row
+                        kept.append(undecided_by_id[rid])
                 if order == "recent":
                     kept.sort(key=lambda n: ((n.updated_at or n.created_at or datetime.min), int(n.id)), reverse=True)
                 else:
                     kept.sort(key=lambda n: (bool(n.is_pinned), (n.updated_at or n.created_at or datetime.min), int(n.id)), reverse=True)
 
             total = len(kept)
-            window = kept[max(0, int(offset)):win_end]
-            return self._serialize_notes(s, window), total
+            window = kept[clean_offset:win_end]
+            to_serialize = [n for n in window if int(n.id) not in serialized_stage2]
+            fresh_map = {int(r["id"]): r for r in self._serialize_notes(s, to_serialize)} if to_serialize else {}
+            out_rows = [serialized_stage2.get(int(n.id)) or fresh_map[int(n.id)] for n in window]
+            return out_rows, total
 
     def list_notes(
         self,
@@ -1896,13 +2087,35 @@ class NoteService:
                 return None
             return self._serialize_chunk(s, [note])[0]
 
+    def _delete_note_profile(self, s, note_id: int, old_type: str) -> None:
+        profile_models = {
+            "contact": ContactProfile,
+            "location": LocationProfile,
+            "bookmark": BookmarkProfile,
+            "citation": CitationProfile,
+            "procedure": ProcedureProfile,
+            "appointment": AppointmentProfile,
+            "meter": MeterProfile,
+            "product": ProductProfile,
+            "comparison": ComparisonProfile,
+            "environment": EnvironmentProfile,
+            "bio": BioProfile,
+            "engineering": EngineeringProfile,
+        }
+        model = profile_models.get((old_type or "").strip().lower())
+        if model is None:
+            return
+        for row in s.scalars(select(model).where(model.note_id == int(note_id))).all():
+            s.delete(row)
+        s.flush()
+
     def create_note(
         self,
         body: str,
         tags: str = "",
         is_pinned: bool = False,
         section_id: int | None = None,
-        icon: str = "📝",
+        icon: str | None = None,
         image_paths: list[Any] | None = None,
         note_type: str = "simple",
         contact_data: dict[str, Any] | None = None,
@@ -1922,7 +2135,9 @@ class NoteService:
         clean_type = (note_type or "simple").strip().lower()
         if clean_type not in SUPPORTED_NOTE_TYPES:
             raise ValueError(f"UNSUPPORTED_NOTE_TYPE:{clean_type}")
-        if clean_type == "location":
+        if clean_type == "contact":
+            validate_contact_payload(contact_data)
+        elif clean_type == "location":
             validate_location_payload(location_data)
         elif clean_type == "bookmark":
             validate_bookmark_payload(bookmark_data)
@@ -1956,58 +2171,67 @@ class NoteService:
         clean_icon = (icon or "").strip() or default_icons.get(clean_type, "📝")
         now = datetime.now(timezone.utc)
 
-        with self.db.session() as s:
-            if section_id is None:
-                first_open = s.scalars(
-                    select(ForumSection).where(ForumSection.accepts_notes.is_(True)).order_by(ForumSection.sort_order.asc(), ForumSection.id.asc())
-                ).first()
-                if first_open is None:
-                    raise ValueError("NOTE_REQUIRES_OPEN_SECTION")
-                target_sec_id = int(first_open.id)
-            else:
-                sec = s.get(ForumSection, int(section_id))
-                if sec is None:
-                    raise ValueError("SECTION_NOT_FOUND")
-                if not sec.accepts_notes:
-                    raise ValueError("SECTION_DOES_NOT_ACCEPT_NOTES")
-                target_sec_id = int(sec.id)
+        newly_created_imgs: list[str] = []
+        try:
+            with self.db.session() as s:
+                if section_id is None:
+                    first_open = s.scalars(
+                        select(ForumSection).where(ForumSection.accepts_notes.is_(True)).order_by(ForumSection.sort_order.asc(), ForumSection.id.asc())
+                    ).first()
+                    if first_open is None:
+                        raise ValueError("NOTE_REQUIRES_OPEN_SECTION")
+                    target_sec_id = int(first_open.id)
+                else:
+                    sec = s.get(ForumSection, int(section_id))
+                    if sec is None:
+                        raise ValueError("SECTION_NOT_FOUND")
+                    if not sec.accepts_notes:
+                        raise ValueError("SECTION_DOES_NOT_ACCEPT_NOTES")
+                    target_sec_id = int(sec.id)
 
-            note = Note(
-                section_id=target_sec_id, note_type=clean_type, icon=clean_icon,
-                body=clean_body, tags=clean_tags, is_pinned=bool(is_pinned),
-                created_at=now, updated_at=now,
-            )
-            s.add(note)
-            s.flush()
-            nid = int(note.id)
-            if norm_specs:
-                self._sync_note_images(s, nid, norm_specs)
-            if clean_type == "contact":
-                self._sync_contact_data(s, nid, contact_data or {})
-            elif clean_type == "location":
-                self._sync_location_data(s, nid, location_data or {})
-            elif clean_type == "bookmark":
-                self._sync_bookmark_data(s, nid, bookmark_data or {})
-            elif clean_type == "citation":
-                self._sync_citation_data(s, nid, citation_data or {})
-            elif clean_type == "procedure":
-                self._sync_procedure_data(s, nid, procedure_data or {})
-            elif clean_type == "appointment":
-                self._sync_appointment_data(s, nid, appointment_data or {})
-            elif clean_type == "meter":
-                self._sync_meter_data(s, nid, meter_data or {})
-            elif clean_type == "product":
-                self._sync_product_data(s, nid, product_data or {})
-            elif clean_type == "comparison":
-                self._sync_comparison_data(s, nid, comparison_data or {})
-            elif clean_type == "environment":
-                self._sync_environment_data(s, nid, environment_data or {})
-            elif clean_type == "bio":
-                self._sync_bio_data(s, nid, bio_data or {})
-            elif clean_type == "engineering":
-                self._sync_engineering_data(s, nid, engineering_data or {})
-            if clean_type != "simple" and related_note_ids:
-                self._sync_related_compound_notes(s, nid, related_note_ids)
+                note = Note(
+                    section_id=target_sec_id, note_type=clean_type, icon=clean_icon,
+                    body=clean_body, tags=clean_tags, is_pinned=bool(is_pinned),
+                    created_at=now, updated_at=now,
+                )
+                s.add(note)
+                s.flush()
+                nid = int(note.id)
+                if norm_specs:
+                    _removed, newly_created_imgs = self._sync_note_images(s, nid, norm_specs)
+                if clean_type == "contact":
+                    self._sync_contact_data(s, nid, contact_data or {})
+                elif clean_type == "location":
+                    self._sync_location_data(s, nid, location_data or {})
+                elif clean_type == "bookmark":
+                    self._sync_bookmark_data(s, nid, bookmark_data or {})
+                elif clean_type == "citation":
+                    self._sync_citation_data(s, nid, citation_data or {})
+                elif clean_type == "procedure":
+                    self._sync_procedure_data(s, nid, procedure_data or {})
+                elif clean_type == "appointment":
+                    self._sync_appointment_data(s, nid, appointment_data or {})
+                elif clean_type == "meter":
+                    self._sync_meter_data(s, nid, meter_data or {})
+                elif clean_type == "product":
+                    self._sync_product_data(s, nid, product_data or {})
+                elif clean_type == "comparison":
+                    self._sync_comparison_data(s, nid, comparison_data or {})
+                elif clean_type == "environment":
+                    self._sync_environment_data(s, nid, environment_data or {})
+                elif clean_type == "bio":
+                    self._sync_bio_data(s, nid, bio_data or {})
+                elif clean_type == "engineering":
+                    self._sync_engineering_data(s, nid, engineering_data or {})
+                if clean_type != "simple" and related_note_ids:
+                    self._sync_related_compound_notes(s, nid, related_note_ids)
+        except Exception:
+            for fn in newly_created_imgs:
+                try:
+                    (self.db.images_dir / fn).unlink(missing_ok=True)
+                except OSError:
+                    pass
+            raise
         created = self.get_note(nid)
         assert created is not None
         return created
@@ -2038,83 +2262,105 @@ class NoteService:
     ) -> dict[str, Any]:
         norm_specs = self._normalize_image_specs(image_paths)
         clean_tags = normalize_tags(tags)
-        with self.db.session() as s:
-            note = s.get(Note, int(note_id))
-            if note is None:
-                raise ValueError("NOTE_NOT_FOUND")
-            effective_type = (note_type or note.note_type or "simple").strip().lower()
-            if effective_type not in SUPPORTED_NOTE_TYPES:
-                raise ValueError(f"UNSUPPORTED_NOTE_TYPE:{effective_type}")
-            if effective_type == "location" and location_data is not None:
-                validate_location_payload(location_data)
-            elif effective_type == "bookmark" and bookmark_data is not None:
-                validate_bookmark_payload(bookmark_data)
-            elif effective_type == "citation" and citation_data is not None:
-                validate_citation_payload(citation_data)
-            elif effective_type == "procedure" and procedure_data is not None:
-                validate_procedure_payload(procedure_data)
-            elif effective_type == "appointment" and appointment_data is not None:
-                validate_appointment_payload(appointment_data)
-            elif effective_type == "meter" and meter_data is not None:
-                validate_meter_payload(meter_data)
-            elif effective_type == "product" and product_data is not None:
-                validate_product_payload(product_data)
-            elif effective_type == "comparison" and comparison_data is not None:
-                validate_comparison_payload(comparison_data)
-            elif effective_type == "environment" and environment_data is not None:
-                validate_environment_payload(environment_data)
-            elif effective_type == "bio" and bio_data is not None:
-                validate_bio_payload(bio_data)
-            elif effective_type == "engineering" and engineering_data is not None:
-                validate_engineering_payload(engineering_data)
+        removed_imgs: list[str] = []
+        newly_created_imgs: list[str] = []
+        try:
+            with self.db.session() as s:
+                note = s.get(Note, int(note_id))
+                if note is None:
+                    raise ValueError("NOTE_NOT_FOUND")
+                old_type = (note.note_type or "simple").strip().lower()
+                effective_type = (note_type or old_type or "simple").strip().lower()
+                if effective_type not in SUPPORTED_NOTE_TYPES:
+                    raise ValueError(f"UNSUPPORTED_NOTE_TYPE:{effective_type}")
+                type_changed = effective_type != old_type
 
-            clean_body = validate_note_body(body, note_type=effective_type)
-            if section_id is not None:
-                sec = s.get(ForumSection, int(section_id))
-                if sec is None:
-                    raise ValueError("SECTION_NOT_FOUND")
-                if not sec.accepts_notes:
-                    raise ValueError("SECTION_DOES_NOT_ACCEPT_NOTES")
-                note.section_id = int(sec.id)
-            elif note.section_id is None:
-                raise ValueError("NOTE_REQUIRES_OPEN_SECTION")
+                if effective_type == "contact" and (contact_data is not None or type_changed):
+                    validate_contact_payload(contact_data)
+                elif effective_type == "location" and (location_data is not None or type_changed):
+                    validate_location_payload(location_data)
+                elif effective_type == "bookmark" and (bookmark_data is not None or type_changed):
+                    validate_bookmark_payload(bookmark_data)
+                elif effective_type == "citation" and (citation_data is not None or type_changed):
+                    validate_citation_payload(citation_data)
+                elif effective_type == "procedure" and (procedure_data is not None or type_changed):
+                    validate_procedure_payload(procedure_data)
+                elif effective_type == "appointment" and (appointment_data is not None or type_changed):
+                    validate_appointment_payload(appointment_data)
+                elif effective_type == "meter" and (meter_data is not None or type_changed):
+                    validate_meter_payload(meter_data)
+                elif effective_type == "product" and (product_data is not None or type_changed):
+                    validate_product_payload(product_data)
+                elif effective_type == "comparison" and (comparison_data is not None or type_changed):
+                    validate_comparison_payload(comparison_data)
+                elif effective_type == "environment" and (environment_data is not None or type_changed):
+                    validate_environment_payload(environment_data)
+                elif effective_type == "bio" and (bio_data is not None or type_changed):
+                    validate_bio_payload(bio_data)
+                elif effective_type == "engineering" and (engineering_data is not None or type_changed):
+                    validate_engineering_payload(engineering_data)
 
-            note.note_type = effective_type
-            note.body = clean_body
-            note.tags = clean_tags
-            if icon is not None and icon.strip():
-                note.icon = icon.strip()
-            note.is_pinned = bool(is_pinned)
-            note.updated_at = datetime.now(timezone.utc)
-            if norm_specs is not None:
-                self._sync_note_images(s, int(note.id), norm_specs)
-            if effective_type == "contact":
-                self._sync_contact_data(s, int(note.id), contact_data)
-            elif effective_type == "location":
-                self._sync_location_data(s, int(note.id), location_data)
-            elif effective_type == "bookmark":
-                self._sync_bookmark_data(s, int(note.id), bookmark_data)
-            elif effective_type == "citation":
-                self._sync_citation_data(s, int(note.id), citation_data)
-            elif effective_type == "procedure":
-                self._sync_procedure_data(s, int(note.id), procedure_data)
-            elif effective_type == "appointment":
-                self._sync_appointment_data(s, int(note.id), appointment_data)
-            elif effective_type == "meter":
-                self._sync_meter_data(s, int(note.id), meter_data)
-            elif effective_type == "product":
-                self._sync_product_data(s, int(note.id), product_data)
-            elif effective_type == "comparison":
-                self._sync_comparison_data(s, int(note.id), comparison_data)
-            elif effective_type == "environment":
-                self._sync_environment_data(s, int(note.id), environment_data)
-            elif effective_type == "bio":
-                self._sync_bio_data(s, int(note.id), bio_data)
-            elif effective_type == "engineering":
-                self._sync_engineering_data(s, int(note.id), engineering_data)
-            if effective_type != "simple" and related_note_ids is not None:
-                self._sync_related_compound_notes(s, int(note.id), related_note_ids)
-            s.flush()
+                clean_body = validate_note_body(body, note_type=effective_type)
+                if section_id is not None:
+                    sec = s.get(ForumSection, int(section_id))
+                    if sec is None:
+                        raise ValueError("SECTION_NOT_FOUND")
+                    if not sec.accepts_notes:
+                        raise ValueError("SECTION_DOES_NOT_ACCEPT_NOTES")
+                    note.section_id = int(sec.id)
+                elif note.section_id is None:
+                    raise ValueError("NOTE_REQUIRES_OPEN_SECTION")
+
+                if type_changed:
+                    self._delete_note_profile(s, int(note.id), old_type)
+                    if effective_type == "simple":
+                        self._sync_related_compound_notes(s, int(note.id), [])
+
+                note.note_type = effective_type
+                note.body = clean_body
+                note.tags = clean_tags
+                if icon is not None and icon.strip():
+                    note.icon = icon.strip()
+                note.is_pinned = bool(is_pinned)
+                note.updated_at = datetime.now(timezone.utc)
+                if norm_specs is not None:
+                    removed_imgs, newly_created_imgs = self._sync_note_images(s, int(note.id), norm_specs)
+                if effective_type == "contact":
+                    self._sync_contact_data(s, int(note.id), contact_data if contact_data is not None else ({} if type_changed else None))
+                elif effective_type == "location":
+                    self._sync_location_data(s, int(note.id), location_data if location_data is not None else ({} if type_changed else None))
+                elif effective_type == "bookmark":
+                    self._sync_bookmark_data(s, int(note.id), bookmark_data if bookmark_data is not None else ({} if type_changed else None))
+                elif effective_type == "citation":
+                    self._sync_citation_data(s, int(note.id), citation_data if citation_data is not None else ({} if type_changed else None))
+                elif effective_type == "procedure":
+                    self._sync_procedure_data(s, int(note.id), procedure_data if procedure_data is not None else ({} if type_changed else None))
+                elif effective_type == "appointment":
+                    self._sync_appointment_data(s, int(note.id), appointment_data if appointment_data is not None else ({} if type_changed else None))
+                elif effective_type == "meter":
+                    self._sync_meter_data(s, int(note.id), meter_data if meter_data is not None else ({} if type_changed else None))
+                elif effective_type == "product":
+                    self._sync_product_data(s, int(note.id), product_data if product_data is not None else ({} if type_changed else None))
+                elif effective_type == "comparison":
+                    self._sync_comparison_data(s, int(note.id), comparison_data if comparison_data is not None else ({} if type_changed else None))
+                elif effective_type == "environment":
+                    self._sync_environment_data(s, int(note.id), environment_data if environment_data is not None else ({} if type_changed else None))
+                elif effective_type == "bio":
+                    self._sync_bio_data(s, int(note.id), bio_data if bio_data is not None else ({} if type_changed else None))
+                elif effective_type == "engineering":
+                    self._sync_engineering_data(s, int(note.id), engineering_data if engineering_data is not None else ({} if type_changed else None))
+                if effective_type != "simple" and related_note_ids is not None:
+                    self._sync_related_compound_notes(s, int(note.id), related_note_ids)
+                s.flush()
+        except Exception:
+            for fn in newly_created_imgs:
+                try:
+                    (self.db.images_dir / fn).unlink(missing_ok=True)
+                except OSError:
+                    pass
+            raise
+        for fn in removed_imgs:
+            self._cleanup_orphan_image_file(fn)
         updated = self.get_note(int(note_id))
         assert updated is not None
         return updated
@@ -2132,16 +2378,26 @@ class NoteService:
         return updated
 
     def delete_note(self, note_id: int) -> bool:
-        orphan_names: list[str] = []
+        orphan_imgs: list[str] = []
+        orphan_audios: list[str] = []
         with self.db.session() as s:
             note = s.get(Note, int(note_id))
             if note is None:
                 return False
             imgs = s.scalars(select(NoteImage).where(NoteImage.note_id == int(note_id))).all()
-            orphan_names = [im.filename for im in imgs]
+            orphan_imgs = [im.filename for im in imgs]
+            cids = [int(c.id) for c in s.scalars(select(NoteComment).where(NoteComment.note_id == int(note_id))).all()]
+            au_cond = (
+                or_(AudioAttachment.note_id == int(note_id), AudioAttachment.comment_id.in_(cids))
+                if cids
+                else (AudioAttachment.note_id == int(note_id))
+            )
+            orphan_audios = [a.filename for a in s.scalars(select(AudioAttachment).where(au_cond)).all()]
             s.delete(note)
-        for fn in orphan_names:
+        for fn in orphan_imgs:
             self._cleanup_orphan_image_file(fn)
+        for fn in orphan_audios:
+            self._cleanup_orphan_audio_file(fn)
         return True
 
     def get_page_size(self) -> int:
@@ -2172,29 +2428,551 @@ class NoteService:
 
     def list_comments(self, note_id: int) -> list[dict[str, Any]]:
         with self.db.session() as s:
-            rows = s.scalars(select(NoteComment).where(NoteComment.note_id == int(note_id)).order_by(NoteComment.created_at.asc(), NoteComment.id.asc())).all()
-            return [self._serialize_comment(c) for c in rows]
+            rows = s.scalars(
+                select(NoteComment)
+                .where(NoteComment.note_id == int(note_id))
+                .order_by(NoteComment.created_at.asc(), NoteComment.id.asc())
+            ).all()
+            cids = [int(c.id) for c in rows]
+            audio_by_comment: dict[int, list[dict[str, Any]]] = {}
+            if cids:
+                for i in range(0, len(cids), _IN_CHUNK):
+                    for au in s.scalars(
+                        select(AudioAttachment)
+                        .where(AudioAttachment.comment_id.in_(cids[i:i + _IN_CHUNK]))
+                        .order_by(AudioAttachment.created_at.desc(), AudioAttachment.id.desc())
+                    ).all():
+                        if au.comment_id is not None:
+                            audio_by_comment.setdefault(int(au.comment_id), []).append(self._serialize_audio(au))
+            return [self._serialize_comment(c, audio_by_comment.get(int(c.id), [])) for c in rows]
 
-    def add_comment(self, note_id: int, body: str, icon: str = "💬") -> dict[str, Any]:
+    def _prepare_audio_file(self, source_path: str | Path) -> tuple[str, str, bool]:
+        src = Path(source_path).expanduser()
+        if not src.exists() or not src.is_file():
+            raise ValueError("AUDIO_FILE_NOT_FOUND")
+        ext = src.suffix.lower() or ".wav"
+        try:
+            in_audio_dir = src.resolve().parent == self.db.audio_dir.resolve()
+        except OSError:
+            in_audio_dir = False
+        if in_audio_dir:
+            return src.name, src.stem, False
+        fn = f"audio_{uuid.uuid4().hex[:12]}{ext}"
+        shutil.copy2(src, self.db.audio_dir / fn)
+        return fn, src.stem, True
+
+    def add_comment(
+        self,
+        note_id: int,
+        body: str,
+        icon: str | None = None,
+        *,
+        audio_path: str | Path | None = None,
+        audio_duration_ms: int = 0,
+        audio_title: str = "",
+    ) -> dict[str, Any]:
+        clean_body = (body or "").strip()
+        if not clean_body and not audio_path:
+            raise ValueError("EMPTY_COMMENT_BODY")
+        if not clean_body and audio_path:
+            clean_body = audio_title.strip() or "🎙️"
+        if audio_path:
+            ap = Path(audio_path).expanduser()
+            if not ap.exists() or not ap.is_file():
+                raise ValueError("AUDIO_FILE_NOT_FOUND")
+        now = datetime.now(timezone.utc)
+        copied_fn: str | None = None
+        try:
+            with self.db.session() as s:
+                if s.get(Note, int(note_id)) is None:
+                    raise ValueError("NOTE_NOT_FOUND")
+                c = NoteComment(
+                    note_id=int(note_id),
+                    icon=(icon or "").strip() or ("🎙️" if audio_path else "💬"),
+                    body=clean_body,
+                    created_at=now,
+                    updated_at=now,
+                )
+                s.add(c)
+                s.flush()
+                audios: list[dict[str, Any]] = []
+                if audio_path:
+                    fn, stem, created_file = self._prepare_audio_file(audio_path)
+                    if created_file:
+                        copied_fn = fn
+                    au = AudioAttachment(
+                        note_id=int(note_id),
+                        comment_id=int(c.id),
+                        filename=fn,
+                        title=(audio_title or "").strip() or stem,
+                        duration_ms=max(0, int(audio_duration_ms or 0)),
+                        created_at=now,
+                    )
+                    s.add(au)
+                    s.flush()
+                    audios.append(self._serialize_audio(au))
+                return self._serialize_comment(c, audios)
+        except Exception:
+            if copied_fn:
+                try:
+                    (self.db.audio_dir / copied_fn).unlink(missing_ok=True)
+                except OSError:
+                    pass
+            raise
+
+    def update_comment(self, comment_id: int, body: str, icon: str | None = None) -> dict[str, Any]:
         clean_body = (body or "").strip()
         if not clean_body:
             raise ValueError("EMPTY_COMMENT_BODY")
         now = datetime.now(timezone.utc)
         with self.db.session() as s:
-            if s.get(Note, int(note_id)) is None:
-                raise ValueError("NOTE_NOT_FOUND")
-            c = NoteComment(note_id=int(note_id), icon=(icon or "").strip() or "💬", body=clean_body, created_at=now, updated_at=now)
-            s.add(c)
+            c = s.get(NoteComment, int(comment_id))
+            if c is None:
+                raise ValueError("COMMENT_NOT_FOUND")
+            c.body = clean_body
+            if icon is not None and icon.strip():
+                c.icon = icon.strip()
+            c.updated_at = now
             s.flush()
-            return self._serialize_comment(c)
+            aus = [
+                self._serialize_audio(a)
+                for a in s.scalars(
+                    select(AudioAttachment)
+                    .where(AudioAttachment.comment_id == int(c.id))
+                    .order_by(AudioAttachment.created_at.desc(), AudioAttachment.id.desc())
+                ).all()
+            ]
+            return self._serialize_comment(c, aus)
 
     def delete_comment(self, comment_id: int) -> bool:
+        orphan_audios: list[str] = []
         with self.db.session() as s:
             c = s.get(NoteComment, int(comment_id))
             if c is None:
                 return False
+            orphan_audios = [
+                a.filename
+                for a in s.scalars(select(AudioAttachment).where(AudioAttachment.comment_id == int(comment_id))).all()
+            ]
             s.delete(c)
+        for fn in orphan_audios:
+            self._cleanup_orphan_audio_file(fn)
+        return True
+
+    # ------------------------------------------------------------------
+    # v1.4.0 Hierarchical Favorites (Nested Folders & Pages)
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _normalize_fav_kind(node_kind: str | None) -> str:
+        return "folder" if str(node_kind or "").strip().lower() == "folder" else "page"
+
+    @staticmethod
+    def _default_fav_icon(node_kind: str) -> str:
+        return "📁" if node_kind == "folder" else "📄"
+
+    def list_favorite_lists(self, *, parent_id: int | None = None, all_nodes: bool = True) -> list[dict[str, Any]]:
+        """Return favorites folders & pages in depth-first tree order (or direct children of `parent_id`)."""
+        with self.db.session() as s:
+            lists = s.scalars(
+                select(FavoriteList).order_by(FavoriteList.sort_order.asc(), FavoriteList.id.asc())
+            ).all()
+            item_counts = {
+                int(lid): int(cnt)
+                for lid, cnt in s.execute(
+                    select(FavoriteListItem.list_id, func.count()).group_by(FavoriteListItem.list_id)
+                ).all()
+            }
+            by_id: dict[int, FavoriteList] = {int(fl.id): fl for fl in lists}
+            children_map: dict[int | None, list[FavoriteList]] = {}
+            for fl in lists:
+                pid = int(fl.parent_id) if (fl.parent_id is not None and int(fl.parent_id) in by_id) else None
+                children_map.setdefault(pid, []).append(fl)
+
+            # Sort folders before pages at the same level while preserving sort_order within each kind
+            for pid, grp in children_map.items():
+                grp.sort(key=lambda x: (0 if self._normalize_fav_kind(x.node_kind) == "folder" else 1, int(x.sort_order or 0), int(x.id)))
+
+            def _serialize(fl: FavoriteList, depth: int) -> dict[str, Any]:
+                fid = int(fl.id)
+                kind = self._normalize_fav_kind(fl.node_kind)
+                kids = children_map.get(fid, [])
+                subfolders_cnt = sum(1 for k in kids if self._normalize_fav_kind(k.node_kind) == "folder")
+                pages_cnt = sum(1 for k in kids if self._normalize_fav_kind(k.node_kind) == "page")
+                return {
+                    "id": fid,
+                    "parent_id": int(fl.parent_id) if (fl.parent_id is not None and int(fl.parent_id) in by_id) else None,
+                    "node_kind": kind,
+                    "name": fl.name,
+                    "icon": (fl.icon or "").strip() or self._default_fav_icon(kind),
+                    "description": fl.description or "",
+                    "sort_order": int(fl.sort_order or 0),
+                    "items_count": item_counts.get(fid, 0),
+                    "children_count": len(kids),
+                    "subfolders_count": subfolders_cnt,
+                    "pages_count": pages_cnt,
+                    "depth": depth,
+                }
+
+            if not all_nodes:
+                target_pid = int(parent_id) if parent_id is not None else None
+                return [_serialize(fl, 0) for fl in children_map.get(target_pid, [])]
+
+            ordered: list[dict[str, Any]] = []
+            visited: set[int] = set()
+
+            def _walk(pid: int | None, depth: int) -> None:
+                for fl in children_map.get(pid, []):
+                    fid = int(fl.id)
+                    if fid in visited:
+                        continue
+                    visited.add(fid)
+                    ordered.append(_serialize(fl, depth))
+                    _walk(fid, depth + 1)
+
+            _walk(None, 0)
+            for fl in lists:
+                fid = int(fl.id)
+                if fid not in visited:
+                    visited.add(fid)
+                    ordered.append(_serialize(fl, 0))
+            return ordered
+
+    def get_favorite_list(self, list_id: int) -> dict[str, Any] | None:
+        with self.db.session() as s:
+            fl = s.get(FavoriteList, int(list_id))
+            if fl is None:
+                return None
+            fid = int(fl.id)
+            kind = self._normalize_fav_kind(fl.node_kind)
+            cnt = int(
+                s.scalar(select(func.count()).select_from(FavoriteListItem).where(FavoriteListItem.list_id == fid)) or 0
+            )
+            kids = s.scalars(select(FavoriteList).where(FavoriteList.parent_id == fid)).all()
+            subfolders_cnt = sum(1 for k in kids if self._normalize_fav_kind(k.node_kind) == "folder")
+            pages_cnt = sum(1 for k in kids if self._normalize_fav_kind(k.node_kind) == "page")
+            return {
+                "id": fid,
+                "parent_id": int(fl.parent_id) if fl.parent_id is not None else None,
+                "node_kind": kind,
+                "name": fl.name,
+                "icon": (fl.icon or "").strip() or self._default_fav_icon(kind),
+                "description": fl.description or "",
+                "sort_order": int(fl.sort_order or 0),
+                "items_count": cnt,
+                "children_count": len(kids),
+                "subfolders_count": subfolders_cnt,
+                "pages_count": pages_cnt,
+            }
+
+    def get_favorite_breadcrumb(self, list_id: int) -> list[dict[str, Any]]:
+        """Return ancestor chain from root favorites folder down to `list_id` (cycle-safe)."""
+        chain: list[dict[str, Any]] = []
+        seen: set[int] = set()
+        cur_id: int | None = int(list_id)
+        while cur_id is not None and cur_id not in seen:
+            seen.add(cur_id)
+            node = self.get_favorite_list(cur_id)
+            if node is None:
+                break
+            chain.append(node)
+            cur_id = node.get("parent_id")
+        chain.reverse()
+        return chain
+
+    def create_favorite_list(
+        self,
+        name: str,
+        icon: str | None = None,
+        description: str = "",
+        *,
+        parent_id: int | None = None,
+        node_kind: str = "page",
+    ) -> dict[str, Any]:
+        clean = (name or "").strip()
+        if not clean:
+            raise ValueError("FAVORITE_LIST_NAME_REQUIRED")
+        kind = self._normalize_fav_kind(node_kind)
+        now = datetime.now(timezone.utc)
+        with self.db.session() as s:
+            pid: int | None = None
+            if parent_id is not None:
+                parent = s.get(FavoriteList, int(parent_id))
+                if parent is None:
+                    raise ValueError("FAVORITE_PARENT_NOT_FOUND")
+                if self._normalize_fav_kind(parent.node_kind) != "folder":
+                    raise ValueError("FAVORITE_PARENT_MUST_BE_FOLDER")
+                pid = int(parent.id)
+            max_order = int(
+                s.scalar(select(func.max(FavoriteList.sort_order)).where(FavoriteList.parent_id == pid)) or 0
+            )
+            fl = FavoriteList(
+                parent_id=pid,
+                node_kind=kind,
+                name=clean,
+                icon=(icon or "").strip() or self._default_fav_icon(kind),
+                description=(description or "").strip(),
+                sort_order=max_order + 1,
+                created_at=now,
+                updated_at=now,
+            )
+            s.add(fl)
+            s.flush()
+            fid = int(fl.id)
+        return self.get_favorite_list(fid) or {}
+
+    def update_favorite_list(
+        self,
+        list_id: int,
+        *,
+        name: str | None = None,
+        icon: str | None = None,
+        description: str | None = None,
+        parent_id: int | None = None,
+        update_parent: bool = False,
+    ) -> dict[str, Any]:
+        now = datetime.now(timezone.utc)
+        with self.db.session() as s:
+            fl = s.get(FavoriteList, int(list_id))
+            if fl is None:
+                raise ValueError("FAVORITE_LIST_NOT_FOUND")
+            if name is not None:
+                clean = name.strip()
+                if not clean:
+                    raise ValueError("FAVORITE_LIST_NAME_REQUIRED")
+                fl.name = clean
+            if icon is not None and icon.strip():
+                fl.icon = icon.strip()
+            if description is not None:
+                fl.description = description.strip()
+            if update_parent:
+                if parent_id is None:
+                    fl.parent_id = None
+                else:
+                    pid = int(parent_id)
+                    if pid == int(fl.id):
+                        raise ValueError("FAVORITE_CYCLE_NOT_ALLOWED")
+                    parent = s.get(FavoriteList, pid)
+                    if parent is None:
+                        raise ValueError("FAVORITE_PARENT_NOT_FOUND")
+                    if self._normalize_fav_kind(parent.node_kind) != "folder":
+                        raise ValueError("FAVORITE_PARENT_MUST_BE_FOLDER")
+                    walk = parent
+                    seen = {int(fl.id)}
+                    while walk is not None:
+                        if int(walk.id) in seen:
+                            raise ValueError("FAVORITE_CYCLE_NOT_ALLOWED")
+                        seen.add(int(walk.id))
+                        walk = s.get(FavoriteList, int(walk.parent_id)) if walk.parent_id is not None else None
+                    fl.parent_id = pid
+            fl.updated_at = now
+            s.flush()
+            lid = int(fl.id)
+        return self.get_favorite_list(lid) or {}
+
+    def delete_favorite_list(self, list_id: int) -> bool:
+        with self.db.session() as s:
+            fl = s.get(FavoriteList, int(list_id))
+            if fl is None:
+                return False
+            to_delete: list[int] = []
+            stack = [int(fl.id)]
+            seen: set[int] = set()
+            while stack:
+                cur = stack.pop()
+                if cur in seen:
+                    continue
+                seen.add(cur)
+                to_delete.append(cur)
+                for cid in s.scalars(select(FavoriteList.id).where(FavoriteList.parent_id == cur)).all():
+                    stack.append(int(cid))
+            for fid in reversed(to_delete):
+                node = s.get(FavoriteList, fid)
+                if node is not None:
+                    s.delete(node)
             return True
+
+    def add_note_to_favorite_list(self, list_id: int, note_id: int) -> bool:
+        now = datetime.now(timezone.utc)
+        with self.db.session() as s:
+            if s.get(FavoriteList, int(list_id)) is None or s.get(Note, int(note_id)) is None:
+                return False
+            existing = s.scalar(
+                select(FavoriteListItem).where(
+                    FavoriteListItem.list_id == int(list_id),
+                    FavoriteListItem.note_id == int(note_id),
+                )
+            )
+            if existing is not None:
+                return True
+            max_order = int(
+                s.scalar(select(func.max(FavoriteListItem.sort_order)).where(FavoriteListItem.list_id == int(list_id))) or 0
+            )
+            s.add(FavoriteListItem(list_id=int(list_id), note_id=int(note_id), sort_order=max_order + 1, created_at=now))
+            return True
+
+    def remove_note_from_favorite_list(self, list_id: int, note_id: int) -> bool:
+        with self.db.session() as s:
+            row = s.scalar(
+                select(FavoriteListItem).where(
+                    FavoriteListItem.list_id == int(list_id),
+                    FavoriteListItem.note_id == int(note_id),
+                )
+            )
+            if row is None:
+                return False
+            s.delete(row)
+            return True
+
+    def get_note_favorite_list_ids(self, note_id: int) -> list[int]:
+        with self.db.session() as s:
+            return [
+                int(lid)
+                for lid in s.scalars(
+                    select(FavoriteListItem.list_id).where(FavoriteListItem.note_id == int(note_id))
+                ).all()
+            ]
+
+    def get_favorite_list_notes(self, list_id: int) -> list[dict[str, Any]]:
+        with self.db.session() as s:
+            note_ids = [
+                int(nid)
+                for nid in s.scalars(
+                    select(FavoriteListItem.note_id)
+                    .where(FavoriteListItem.list_id == int(list_id))
+                    .order_by(FavoriteListItem.sort_order.asc(), FavoriteListItem.id.asc())
+                ).all()
+            ]
+            if not note_ids:
+                return []
+            notes_map: dict[int, Note] = {}
+            for i in range(0, len(note_ids), _IN_CHUNK):
+                for n in s.scalars(select(Note).where(Note.id.in_(note_ids[i:i + _IN_CHUNK]))).all():
+                    notes_map[int(n.id)] = n
+            ordered = [notes_map[nid] for nid in note_ids if nid in notes_map]
+            return self._serialize_notes(s, ordered)
+
+    # ------------------------------------------------------------------
+    # v1.4.0 Audio Attachments & Sequential "Radio" Feed (Newest -> Oldest)
+    # ------------------------------------------------------------------
+    def add_audio_attachment(
+        self,
+        note_id: int,
+        source_path: str | Path,
+        *,
+        comment_id: int | None = None,
+        title: str = "",
+        duration_ms: int = 0,
+    ) -> dict[str, Any]:
+        src = Path(source_path).expanduser()
+        if not src.exists() or not src.is_file():
+            raise ValueError("AUDIO_FILE_NOT_FOUND")
+        now = datetime.now(timezone.utc)
+        copied_fn: str | None = None
+        try:
+            with self.db.session() as s:
+                if s.get(Note, int(note_id)) is None:
+                    raise ValueError("NOTE_NOT_FOUND")
+                if comment_id is not None:
+                    cm = s.get(NoteComment, int(comment_id))
+                    if cm is None:
+                        raise ValueError("COMMENT_NOT_FOUND")
+                    if int(cm.note_id) != int(note_id):
+                        raise ValueError("COMMENT_NOTE_MISMATCH")
+                fn, stem, created_file = self._prepare_audio_file(src)
+                if created_file:
+                    copied_fn = fn
+                au = AudioAttachment(
+                    note_id=int(note_id),
+                    comment_id=int(comment_id) if comment_id is not None else None,
+                    filename=fn,
+                    title=(title or "").strip() or stem,
+                    duration_ms=max(0, int(duration_ms or 0)),
+                    created_at=now,
+                )
+                s.add(au)
+                s.flush()
+                return self._serialize_audio(au)
+        except Exception:
+            if copied_fn:
+                try:
+                    (self.db.audio_dir / copied_fn).unlink(missing_ok=True)
+                except OSError:
+                    pass
+            raise
+
+    def list_audio_attachments(
+        self,
+        *,
+        note_id: int | None = None,
+        comment_id: int | None = None,
+    ) -> list[dict[str, Any]]:
+        with self.db.session() as s:
+            stmt = select(AudioAttachment).order_by(AudioAttachment.created_at.desc(), AudioAttachment.id.desc())
+            if note_id is not None:
+                stmt = stmt.where(AudioAttachment.note_id == int(note_id))
+            if comment_id is not None:
+                stmt = stmt.where(AudioAttachment.comment_id == int(comment_id))
+            return [self._serialize_audio(a) for a in s.scalars(stmt).all()]
+
+    def delete_audio_attachment(self, audio_id: int) -> bool:
+        with self.db.session() as s:
+            au = s.get(AudioAttachment, int(audio_id))
+            if au is None:
+                return False
+            fn = au.filename
+            s.delete(au)
+        self._cleanup_orphan_audio_file(fn)
+        return True
+
+    def update_audio_duration(self, audio_id: int, duration_ms: int) -> bool:
+        dur = max(0, int(duration_ms or 0))
+        if dur <= 0:
+            return False
+        with self.db.session() as s:
+            au = s.get(AudioAttachment, int(audio_id))
+            if au is None or int(au.duration_ms or 0) == dur:
+                return False
+            au.duration_ms = dur
+            return True
+
+    def get_audio_radio_feed(self, limit: int = 500) -> list[dict[str, Any]]:
+        """All audio clips across notes and comments ordered newest -> oldest for sequential Radio playback."""
+        with self.db.session() as s:
+            rows = s.scalars(
+                select(AudioAttachment)
+                .order_by(AudioAttachment.created_at.desc(), AudioAttachment.id.desc())
+                .limit(max(1, int(limit)))
+            ).all()
+            if not rows:
+                return []
+            note_ids = sorted({int(a.note_id) for a in rows})
+            comment_ids = sorted({int(a.comment_id) for a in rows if a.comment_id is not None})
+            notes_map: dict[int, Note] = {}
+            for i in range(0, len(note_ids), _IN_CHUNK):
+                for n in s.scalars(select(Note).where(Note.id.in_(note_ids[i:i + _IN_CHUNK]))).all():
+                    notes_map[int(n.id)] = n
+            sec_ids = sorted({int(n.section_id) for n in notes_map.values() if n.section_id is not None})
+            sec_names: dict[int, str] = {}
+            for i in range(0, len(sec_ids), _IN_CHUNK):
+                for sid, nm in s.execute(select(ForumSection.id, ForumSection.name).where(ForumSection.id.in_(sec_ids[i:i + _IN_CHUNK]))).all():
+                    sec_names[int(sid)] = nm
+            comments_map: dict[int, NoteComment] = {}
+            for i in range(0, len(comment_ids), _IN_CHUNK):
+                for c in s.scalars(select(NoteComment).where(NoteComment.id.in_(comment_ids[i:i + _IN_CHUNK]))).all():
+                    comments_map[int(c.id)] = c
+
+            feed: list[dict[str, Any]] = []
+            for a in rows:
+                item = self._serialize_audio(a)
+                n = notes_map.get(int(a.note_id))
+                cm = comments_map.get(int(a.comment_id)) if a.comment_id is not None else None
+                item["note_icon"] = (n.icon if n else "📝") or "📝"
+                item["note_type"] = (n.note_type if n else "simple") or "simple"
+                item["note_excerpt"] = first_n_words(n.body, 12) if n else f"#{a.note_id}"
+                item["section_name"] = sec_names.get(int(n.section_id), "") if (n and n.section_id) else ""
+                item["comment_excerpt"] = first_n_words(cm.body, 12) if cm else ""
+                feed.append(item)
+            return feed
 
     def comprehensive_stats(self, page_size: int | None = None) -> dict[str, int]:
         ver = self.db.data_version
@@ -2210,11 +2988,18 @@ class NoteService:
     def _compute_stats(self) -> dict[str, int]:
         secs = self._sections_cached()
         with self.db.session() as s:
-            by_type = {(t or "simple"): int(c) for t, c in s.execute(select(Note.note_type, func.count()).group_by(Note.note_type)).all()}
+            by_type: dict[str, int] = {}
+            for t, c in s.execute(select(Note.note_type, func.count()).group_by(Note.note_type)).all():
+                key = (t or "simple").strip().lower() or "simple"
+                by_type[key] = by_type.get(key, 0) + int(c)
             pinned = int(s.scalar(select(func.count()).select_from(Note).where(Note.is_pinned.is_(True))) or 0)
             general = int(s.scalar(select(func.count()).select_from(Note).where(Note.tags == "")) or 0)
             comments = int(s.scalar(select(func.count()).select_from(NoteComment)) or 0)
+            images = int(s.scalar(select(func.count()).select_from(NoteImage)) or 0)
+            audio = int(s.scalar(select(func.count()).select_from(AudioAttachment)) or 0)
+            favorites = int(s.scalar(select(func.count()).select_from(FavoriteList)) or 0)
         keys = {
+            "simple": "simple",
             "contacts": "contact", "locations": "location", "bookmarks": "bookmark", "citations": "citation",
             "procedures": "procedure", "appointments": "appointment", "meters": "meter", "products": "product",
             "comparisons": "comparison", "environments": "environment", "bios": "bio", "engineerings": "engineering",
@@ -2225,7 +3010,15 @@ class NoteService:
             "notes": sum(by_type.values()),
         }
         stats.update({k: by_type.get(v, 0) for k, v in keys.items()})
-        stats.update({"pinned": pinned, "general": general, "comments": comments})
+        stats.update({
+            "pinned": pinned,
+            "general": general,
+            "comments": comments,
+            "images": images,
+            "audio": audio,
+            "favorites": favorites,
+            "tags": len(self.list_all_tags()),
+        })
         return stats
 
     def list_all_tags(self) -> list[str]:
@@ -2248,23 +3041,33 @@ class NoteService:
     def _iter_notes_detailed(self, chunk: int = 500):
         """Yield every note (same order as `list_notes`) hydrated chunk by chunk — constant memory."""
         last = None
+        pin_col = cast(Note.is_pinned, Integer)
+        ts_col = cast(Note.updated_at, String)
+        ts_label = ts_col.label("_raw_updated_at")
         while True:
             with self.db.session() as s:
-                stmt = select(Note).order_by(Note.is_pinned.desc(), Note.updated_at.desc(), Note.id.desc())
+                stmt = select(Note, ts_label).order_by(Note.is_pinned.desc(), Note.updated_at.desc(), Note.id.desc())
                 if last is not None:
-                    pin, ts, nid = last
-                    pin_col = cast(Note.is_pinned, Integer)
-                    stmt = stmt.where(or_(
-                        pin_col < pin,
-                        and_(pin_col == pin, Note.updated_at < ts),
-                        and_(pin_col == pin, Note.updated_at == ts, Note.id < nid),
-                    ))
-                notes = s.scalars(stmt.limit(chunk)).all()
-                if not notes:
+                    pin, ts_str, nid = last
+                    if ts_str is None:
+                        stmt = stmt.where(or_(
+                            pin_col < pin,
+                            and_(pin_col == pin, ts_col.is_(None), Note.id < nid),
+                        ))
+                    else:
+                        stmt = stmt.where(or_(
+                            pin_col < pin,
+                            and_(pin_col == pin, ts_col.is_(None)),
+                            and_(pin_col == pin, ts_col < ts_str),
+                            and_(pin_col == pin, ts_col == ts_str, Note.id < nid),
+                        ))
+                pairs = s.execute(stmt.limit(chunk)).all()
+                if not pairs:
                     return
+                notes = [p[0] for p in pairs]
                 rows = self._serialize_notes(s, notes)
-                tail = notes[-1]
-                last = (1 if tail.is_pinned else 0, tail.updated_at, int(tail.id))
+                tail_note, tail_ts_str = pairs[-1]
+                last = (1 if tail_note.is_pinned else 0, tail_ts_str, int(tail_note.id))
             yield from rows
 
     def export_with_images(self, target_file: Path | str) -> dict[str, Any]:
@@ -2282,10 +3085,17 @@ class NoteService:
             for im in r.get("images") or []:
                 src_p = Path(im["path"])
                 if src_p.exists() and src_p.is_file():
-                    shutil.copy2(src_p, export_img_dir / im["filename"])
-                    if im["filename"] not in seen_images:
-                        seen_images.add(im["filename"])
-                        exported_images.append(im["filename"])
+                    fn = Path(im["filename"]).name
+                    dst_p = export_img_dir / fn
+                    if fn not in seen_images:
+                        try:
+                            same = src_p.resolve() == dst_p.resolve()
+                        except OSError:
+                            same = False
+                        if not same:
+                            shutil.copy2(src_p, dst_p)
+                        seen_images.add(fn)
+                        exported_images.append(fn)
                     rel_list.append(im["export_rel_path"])
             r["exported_images"] = rel_list
             return r
@@ -2306,6 +3116,8 @@ class NoteService:
                     "id", "note_type", "section_id", "section_name", "icon", "body", "tags",
                     "is_general", "is_pinned", "comments_count", "contact_summary", "location_summary",
                     "bookmark_url", "citation_summary", "procedure_summary", "appointment_summary",
+                    "meter_summary", "product_summary", "comparison_summary", "environment_summary",
+                    "bio_summary", "engineering_summary",
                     "image_files", "updated_at",
                 ])
                 for r in self._iter_notes_detailed():
@@ -2319,6 +3131,12 @@ class NoteService:
                         self._citation_search_blob(r.get("citation_data")),
                         self._procedure_search_blob(r.get("procedure_data")),
                         self._appointment_search_blob(r.get("appointment_data")),
+                        self._meter_search_blob(r.get("meter_data")),
+                        self._product_search_blob(r.get("product_data")),
+                        self._comparison_search_blob(r.get("comparison_data")),
+                        self._environment_search_blob(r.get("environment_data")),
+                        self._bio_search_blob(r.get("bio_data")),
+                        self._engineering_search_blob(r.get("engineering_data")),
                         " | ".join(r.get("exported_images") or []), r["updated_at"],
                     ])
                     count += 1
@@ -2345,10 +3163,24 @@ class NoteService:
         sec_general = self.create_section(name="الملاحظات العامة", description="قسم الملاحظات العامة واليومية المنظمة.", parent_id=cat_general["id"], accepts_notes=True, icon="📝")
         sec_projects = self.create_section(name="المشاريع والمتابعة", description="قسم مخصص لمتابعة المهام والأفكار والتطوير.", parent_id=cat_general["id"], accepts_notes=True, icon="🎯")
         samples = [
-            (sec_general["id"], "💡", "مرحبًا بك في MOUSSAHAMDI Notebook 1.3.0 Gold! يدعم هذا الإصدار الملاحظات البسيطة والأنواع المركبة الخمسة ونظام المواعيد والتقويم الشامل.", "ترحيب، منتدى", True),
+            (sec_general["id"], "💡", "مرحبًا بك في MOUSSAHAMDI Notebook 1.5.0 Gold! يدعم هذا الإصدار الملاحظات البسيطة والأنواع المركبة المتخصصة وقوائم المفضلة والتعليقات الصوتية والراديو المتسلسل والتقويم الشامل.", "ترحيب، منتدى", True),
             (sec_projects["id"], "📌", "مراجعة خطة التطوير الأسبوعية وتحديث جدول المواعيد والمهام ذات الأولوية صباح الغد.", "متابعة، تطوير", False),
         ]
         created = [self.create_note(body=b, tags=t, is_pinned=p, section_id=sid, icon=ic) for sid, ic, b, t, p in samples]
         if created:
             self.add_comment(created[0]["id"], "تعليق تجريبي أول مدمج داخل صفحة الملاحظة الكاملة.", icon="✅")
+            fav_root = self.create_favorite_list(
+                "مفضلة عامة",
+                icon="📁",
+                description="مجلد رئيسي لتنظيم صفحات ومجلدات المفضلة.",
+                node_kind="folder",
+            )
+            fav = self.create_favorite_list(
+                "مختارات سريعة",
+                icon="📄",
+                description="صفحة مفضلة لتجميع الملاحظات المهمة بمختلف أنواعها.",
+                parent_id=fav_root["id"],
+                node_kind="page",
+            )
+            self.add_note_to_favorite_list(fav["id"], created[0]["id"])
         return len(created)

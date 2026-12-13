@@ -12,11 +12,12 @@ from notebook_app.ui.dialogs.note_dialog import (
     SectionEditorDialog,
 )
 from notebook_app.ui.dialogs.search_dialog import SearchEngineDialog
+from notebook_app.ui.dialogs.statistics_dialog import StatisticsDialog
 from notebook_app.ui.dialogs.unit_converter_dialog import UnitConverterDialog
 
 __all__ = [
     "AboutDialog", "CalendarDialog", "CommandPaletteDialog", "PaletteCommand",
     "CurrencyRatesDialog", "SatelliteMapPickerDialog",
     "DescriptionEditorDialog", "ImageDescriptorDialog", "NoteEditorDialog", "SectionEditorDialog",
-    "SearchEngineDialog", "UnitConverterDialog",
+    "SearchEngineDialog", "StatisticsDialog", "UnitConverterDialog",
 ]

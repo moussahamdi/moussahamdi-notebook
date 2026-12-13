@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal
 from PySide6.QtWidgets import (
     QComboBox,
@@ -22,6 +24,7 @@ from notebook_app.core.i18n import I18n
 from notebook_app.core.theme import build_qss
 from notebook_app.services.note_service import NoteService
 from notebook_app.ui.components.title_bar import MessengerTitleBar, make_window_shell
+from notebook_app.ui.components.widgets import bidi_text
 
 
 class _RateFetchBus(QObject):
@@ -33,12 +36,18 @@ class _RateFetchTask(QRunnable):
         super().__init__()
         self.service, self.bus = service, bus
 
+    def _emit_done(self, ok: bool, msg: str) -> None:
+        try:
+            self.bus.done.emit(ok, msg)
+        except RuntimeError:
+            pass
+
     def run(self) -> None:
         try:
             res = self.service.refresh_rates_online()
-            self.bus.done.emit(True, str(res.get("updated_at", "")))
+            self._emit_done(True, str(res.get("updated_at", "")))
         except Exception as exc:
-            self.bus.done.emit(False, str(exc))
+            self._emit_done(False, str(exc))
 
 
 class CurrencyRatesDialog(QDialog):
@@ -47,7 +56,8 @@ class CurrencyRatesDialog(QDialog):
     def __init__(self, service: NoteService, i18n: I18n, theme: str = "light", scheme: str = "emerald", parent=None):
         super().__init__(parent)
         self.service, self.i18n = service, i18n
-        self._bus = _RateFetchBus(); self._bus.done.connect(self._on_fetch_done)
+        self._closed = False
+        self._bus = _RateFetchBus(self); self._bus.done.connect(self._on_fetch_done)
         self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint); self.setModal(True); self.resize(520, 560)
         self.setLayoutDirection(Qt.RightToLeft if i18n.is_rtl else Qt.LeftToRight)
         self.setStyleSheet(build_qss(theme, rtl=i18n.is_rtl, scheme=scheme))
@@ -99,14 +109,30 @@ class CurrencyRatesDialog(QDialog):
         self.btn_refresh.setEnabled(False)
         QThreadPool.globalInstance().start(_RateFetchTask(self.service, self._bus))
 
+    def done(self, result: int) -> None:
+        self._closed = True
+        super().done(result)
+
+    def closeEvent(self, event) -> None:
+        self._closed = True
+        super().closeEvent(event)
+
     def _on_fetch_done(self, ok: bool, _msg: str) -> None:
-        self.btn_refresh.setEnabled(True)
-        self.status_lbl.setText(self.i18n.t("rates_updated_ok" if ok else "rates_updated_fail"))
-        self._reload_table()
+        if self._closed:
+            return
+        try:
+            self.btn_refresh.setEnabled(True)
+            self.status_lbl.setText(self.i18n.t("rates_updated_ok" if ok else "rates_updated_fail"))
+            self._reload_table()
+        except RuntimeError:
+            pass
 
     def _on_apply_manual(self) -> None:
         try:
-            self.service.set_manual_rate(self.man_code.text().strip().upper(), float(self.man_val.text().strip()))
+            val = float(self.man_val.text().strip())
+            if not math.isfinite(val) or val <= 0:
+                raise ValueError("INVALID_CURRENCY_RATE")
+            self.service.set_manual_rate(self.man_code.text().strip().upper(), val)
             self._reload_table()
         except Exception:
             QMessageBox.warning(self, self.i18n.t("err_title"), self.i18n.t("lbl_manual_rate"))
@@ -114,14 +140,24 @@ class CurrencyRatesDialog(QDialog):
     def _reload_table(self) -> None:
         while self._list_lay.count():
             it = self._list_lay.takeAt(0)
-            if it.widget():
-                it.widget().deleteLater()
+            w = it.widget()
+            if w is not None:
+                w.hide()
+                w.setParent(None)
+                w.deleteLater()
         ref = self.service.get_reference_currency()
-        for code in self.service.list_supported_currencies():
+        currencies = self.service.list_supported_currencies()
+        self.ref_cb.blockSignals(True)
+        self.ref_cb.clear()
+        for cur in currencies:
+            self.ref_cb.addItem(cur, cur)
+        self.ref_cb.setCurrentIndex(max(0, self.ref_cb.findData(ref)))
+        self.ref_cb.blockSignals(False)
+        for code in currencies:
             info = self.service.get_rate_relative_to_reference(code)
             row = QFrame(); row.setObjectName("SubRowCard")
             hl = QHBoxLayout(row); hl.setContentsMargins(10, 6, 10, 6)
-            lbl = QLabel(f"1 {ref} = {info['rate_per_ref']} {code}   ·   1 {code} = {info['ref_per_unit']} {ref}")
+            lbl = QLabel(bidi_text(f"1 {ref} = {info['rate_per_ref']} {code}   ·   1 {code} = {info['ref_per_unit']} {ref}"))
             lbl.setObjectName("MetaLineStrong" if code == ref else "MetaLine")
             hl.addWidget(lbl, 1)
             if info.get("updated_at"):

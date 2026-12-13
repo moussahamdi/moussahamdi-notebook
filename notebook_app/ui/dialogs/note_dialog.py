@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import math
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QDateTime, Qt
+from PySide6.QtCore import QDateTime, QObject, QRunnable, Qt, QThreadPool, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -29,7 +30,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from notebook_app.core.i18n import I18n
+from notebook_app.core.i18n import I18n, icon_tooltip
 from notebook_app.core.theme import NOTE_TYPES, build_qss
 from notebook_app.services.currency_service import DEFAULT_CURRENCY_RATES
 from notebook_app.services.validators import (
@@ -45,38 +46,79 @@ from notebook_app.services.validators import (
     count_words,
     first_n_words,
     parse_copied_coordinates,
+    validate_bookmark_payload,
+    validate_contact_payload,
+    validate_location_payload,
 )
 from notebook_app.services.weather_service import fetch_weather_for_coords
 from notebook_app.ui.components.sketch_canvas import TouchSketchCanvas
 from notebook_app.ui.components.title_bar import MessengerTitleBar, make_window_shell
-from notebook_app.ui.components.widgets import FlowLayout, bidi_text
+from notebook_app.ui.components.widgets import FlowLayout, bidi_text, copy_to_clipboard
 from notebook_app.ui.dialogs.map_picker_dialog import SatelliteMapPickerDialog
 
 DEFAULT_ICONS: tuple[str, ...] = (
-    "📝", "📁", "📂", "📌", "💡", "🎯", "💬", "✅", "⭐", "🔥",
+    "📝", "📁", "📂", "📌", "💡", "🎯", "💬", "✅", "⭐", "🔥", "🎙️",
     "📇", "🗺️", "📍", "🔗", "🌐", "❝", "📖", "🧪", "🍳", "🌱", "🛡️", "📅", "🕒", "⚡", "🏷️", "⚖️", "🌦️", "🧬", "📐",
 )
 
 
-def _build_icon_combo(current_icon: str = "📝") -> QComboBox:
+def _build_icon_combo(current_icon: str = "📝", lang: str = "ar") -> QComboBox:
     combo = QComboBox()
-    combo.setFixedHeight(34)
-    combo.setFixedWidth(76)
+    combo.setObjectName("IconCombo")
+    combo.setFixedHeight(36)
+    combo.setFixedWidth(92)
+    combo.view().setMinimumWidth(110)
     for ic in DEFAULT_ICONS:
         combo.addItem(ic, ic)
+        combo.setItemData(combo.count() - 1, icon_tooltip(lang, ic), Qt.ToolTipRole)
     if current_icon and combo.findData(current_icon) < 0:
         combo.insertItem(0, current_icon, current_icon)
+        combo.setItemData(0, icon_tooltip(lang, current_icon), Qt.ToolTipRole)
     idx = combo.findData(current_icon)
     combo.setCurrentIndex(max(0, idx))
+
+    def _sync_tip() -> None:
+        ic = str(combo.currentData() or combo.currentText() or "")
+        combo.setToolTip(icon_tooltip(lang, ic))
+
+    combo.currentIndexChanged.connect(lambda _i: _sync_tip())
+    _sync_tip()
     return combo
 
 
+def _num_str(val: Any) -> str:
+    return "" if val is None else str(val)
+
+
+class _WeatherFetchBus(QObject):
+    done = Signal(bool, object)
+
+
+class _WeatherFetchTask(QRunnable):
+    def __init__(self, lat: float, lng: float, bus: _WeatherFetchBus):
+        super().__init__()
+        self.lat, self.lng, self.bus = lat, lng, bus
+
+    def _emit(self, ok: bool, payload: Any) -> None:
+        try:
+            self.bus.done.emit(ok, payload)
+        except RuntimeError:
+            pass
+
+    def run(self) -> None:
+        try:
+            self._emit(True, fetch_weather_for_coords(self.lat, self.lng))
+        except Exception as exc:
+            self._emit(False, str(exc))
+
+
 def _apply_text_direction(editor: QTextEdit, is_rtl: bool) -> None:
+    align = (Qt.AlignRight if is_rtl else Qt.AlignLeft) | Qt.AlignAbsolute
     opt = editor.document().defaultTextOption()
     opt.setTextDirection(Qt.RightToLeft if is_rtl else Qt.LeftToRight)
-    opt.setAlignment(Qt.AlignRight if is_rtl else Qt.AlignLeft)
+    opt.setAlignment(align)
     editor.document().setDefaultTextOption(opt)
-    editor.setAlignment(Qt.AlignRight if is_rtl else Qt.AlignLeft)
+    editor.setAlignment(align)
 
 
 class ForumEditorToolbar(QFrame):
@@ -106,6 +148,13 @@ class ForumEditorToolbar(QFrame):
             btn.clicked.connect(lambda _=False, ot=open_t, ct=close_t: self._wrap(ot, ct))
             lay.addWidget(btn)
         lay.addStretch(1)
+        btn_copy = QPushButton("📋")
+        btn_copy.setObjectName("IconBtn")
+        btn_copy.setFixedSize(28, 28)
+        btn_copy.setCursor(Qt.PointingHandCursor)
+        btn_copy.setToolTip("نسخ النص / Copy text")
+        btn_copy.clicked.connect(lambda: copy_to_clipboard(self.editor.toPlainText(), btn_copy))
+        lay.addWidget(btn_copy)
 
     def _wrap(self, open_tag: str, close_tag: str) -> None:
         cur = self.editor.textCursor()
@@ -246,7 +295,7 @@ class SectionEditorDialog(QDialog):
 
         name_row = QHBoxLayout()
         name_row.setSpacing(6)
-        self.icon_combo = _build_icon_combo(existing.get("icon", "📁") if existing else "📁")
+        self.icon_combo = _build_icon_combo(existing.get("icon", "📁") if existing else "📁", lang=i18n.lang)
         name_row.addWidget(self.icon_combo)
         self.name_ed = QLineEdit(existing.get("name", "") if existing else "")
         self.name_ed.setPlaceholderText(i18n.t("lbl_sec_name"))
@@ -269,8 +318,20 @@ class SectionEditorDialog(QDialog):
         self.parent_combo = QComboBox()
         self.parent_combo.addItem(i18n.t("opt_top_level"), None)
         ex_id = int(existing["id"]) if existing else None
+        excluded_ids: set[int] = set()
+        if ex_id is not None:
+            children_by_parent: dict[int | None, list[int]] = {}
+            for s_item in sections:
+                pid_raw = s_item.get("parent_id")
+                children_by_parent.setdefault(int(pid_raw) if pid_raw is not None else None, []).append(int(s_item["id"]))
+            stack = [ex_id]
+            while stack:
+                cur = stack.pop()
+                if cur not in excluded_ids:
+                    excluded_ids.add(cur)
+                    stack.extend(children_by_parent.get(cur, []))
         for sec in sections:
-            if ex_id is not None and int(sec["id"]) == ex_id:
+            if int(sec["id"]) in excluded_ids:
                 continue
             self.parent_combo.addItem(f"{sec.get('icon', '📁')} {sec['name']}", int(sec["id"]))
         if existing and existing.get("parent_id") is not None:
@@ -382,6 +443,9 @@ class NoteEditorDialog(QDialog):
         self.theme = theme
         self.scheme = scheme
         self.existing = existing
+        self._closed = False
+        self._weather_bus = _WeatherFetchBus(self)
+        self._weather_bus.done.connect(self._on_weather_fetch_done)
         self._service = service
         self._contacts = contacts or []
         self._linkable_notes = linkable_notes or []
@@ -451,7 +515,14 @@ class NoteEditorDialog(QDialog):
                 self.sec_combo.setCurrentIndex(si)
         sec_row.addWidget(self.sec_combo, 1)
 
-        self.icon_combo = _build_icon_combo(existing.get("icon", "📝") if existing else "📝")
+        _type_default_icons = {
+            "simple": "📝", "contact": "📇", "location": "🗺️", "bookmark": "🔗", "citation": "❝",
+            "procedure": "🧪", "appointment": "📅", "meter": "⚡", "product": "🏷️", "comparison": "⚖️",
+            "environment": "🌦️", "bio": "🧬", "engineering": "📐",
+        }
+        init_nt = str((existing or {}).get("note_type") or "simple").strip().lower()
+        init_icon = str((existing or {}).get("icon") or "").strip() or _type_default_icons.get(init_nt, "📝")
+        self.icon_combo = _build_icon_combo(init_icon, lang=i18n.lang)
         sec_row.addWidget(self.icon_combo)
         body_lay.addLayout(sec_row)
 
@@ -514,9 +585,9 @@ class NoteEditorDialog(QDialog):
         self.body_ed.setLineWrapMode(QTextEdit.WidgetWidth)
         self.body_ed.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.body_ed.setMinimumHeight(60)
-        _apply_text_direction(self.body_ed, i18n.is_rtl)
         if existing and existing.get("body"):
             self.body_ed.setPlainText(str(existing["body"]))
+        _apply_text_direction(self.body_ed, i18n.is_rtl)
         self.body_ed.textChanged.connect(self._update_word_counter)
 
         self.forum_toolbar = ForumEditorToolbar(self.body_ed, body_w)
@@ -546,9 +617,20 @@ class NoteEditorDialog(QDialog):
         lbl_tags = QLabel(i18n.t("lbl_tags"))
         lbl_tags.setObjectName("FieldLabel")
         body_lay.addWidget(lbl_tags)
+        tags_row = QHBoxLayout()
+        tags_row.setContentsMargins(0, 0, 0, 0)
+        tags_row.setSpacing(4)
         self.tags_ed = QLineEdit(str(existing.get("tags") or "") if existing else "")
         self.tags_ed.setPlaceholderText(i18n.t("ph_tags"))
-        body_lay.addWidget(self.tags_ed)
+        tags_row.addWidget(self.tags_ed, 1)
+        btn_copy_tags = QPushButton("📋")
+        btn_copy_tags.setObjectName("IconBtn")
+        btn_copy_tags.setFixedSize(30, 30)
+        btn_copy_tags.setCursor(Qt.PointingHandCursor)
+        btn_copy_tags.setToolTip(i18n.t("tip_copy_field"))
+        btn_copy_tags.clicked.connect(lambda: copy_to_clipboard(self.tags_ed.text(), btn_copy_tags))
+        tags_row.addWidget(btn_copy_tags)
+        body_lay.addLayout(tags_row)
 
         self.chk_pinned = QCheckBox(i18n.t("chk_pinned"))
         self.chk_pinned.setChecked(bool(existing.get("is_pinned", False)) if existing else False)
@@ -825,9 +907,9 @@ class NoteEditorDialog(QDialog):
         self.cit_quote_ed.setPlaceholderText(i18n.t("ph_quote_text"))
         self.cit_quote_ed.setAcceptRichText(False)
         self.cit_quote_ed.setFixedHeight(80)
-        _apply_text_direction(self.cit_quote_ed, i18n.is_rtl)
         if existing_cit.get("quote_text"):
             self.cit_quote_ed.setPlainText(str(existing_cit["quote_text"]))
+        _apply_text_direction(self.cit_quote_ed, i18n.is_rtl)
         citp.addWidget(self.cit_quote_ed)
 
         lbl_sk = QLabel(i18n.t("lbl_source_kind"))
@@ -1058,7 +1140,7 @@ class NoteEditorDialog(QDialog):
         rh.addWidget(b_add); ml.addLayout(rh)
         self._meter_rows = []; self._meter_host = QVBoxLayout(); self._meter_host.setSpacing(4); ml.addLayout(self._meter_host)
         for rd in ex.get("readings") or []:
-            self._add_meter_reading_row(str(rd.get("reading_date") or ""), str(rd.get("value") or ""), str(rd.get("note") or ""))
+            self._add_meter_reading_row(str(rd.get("reading_date") or ""), _num_str(rd.get("value")), str(rd.get("note") or ""))
         body_lay.addWidget(self.meter_panel)
 
     def _add_meter_reading_row(self, dt: str, val: str, note: str) -> None:
@@ -1090,7 +1172,7 @@ class NoteEditorDialog(QDialog):
         ph.addWidget(b_ap); pl.addLayout(ph)
         self._prod_price_rows = []; self._prod_price_host = QVBoxLayout(); self._prod_price_host.setSpacing(4); pl.addLayout(self._prod_price_host)
         for pr in ex.get("prices") or []:
-            self._add_product_price_row(str(pr.get("store_name") or ""), str(pr.get("price") or ""), str(pr.get("currency") or "EGP"), str(pr.get("price_date") or ""))
+            self._add_product_price_row(str(pr.get("store_name") or ""), _num_str(pr.get("price")), str(pr.get("currency") or "EGP"), str(pr.get("price_date") or ""), str(pr.get("note") or ""))
         sh = QHBoxLayout(); ls = QLabel(i18n.t("lbl_prod_specs")); ls.setObjectName("FieldLabel"); sh.addWidget(ls, 1)
         b_as = QPushButton(i18n.t("btn_add_spec")); b_as.setObjectName("SecondaryBtn"); b_as.clicked.connect(lambda: self._add_product_spec_row("", "", ""))
         sh.addWidget(b_as); pl.addLayout(sh)
@@ -1099,7 +1181,7 @@ class NoteEditorDialog(QDialog):
             self._add_product_spec_row(str(sp.get("spec_name") or ""), str(sp.get("spec_value") or ""), str(sp.get("unit") or ""))
         body_lay.addWidget(self.product_panel)
 
-    def _add_product_price_row(self, store: str, price: str, cur: str, dt: str) -> None:
+    def _add_product_price_row(self, store: str, price: str, cur: str, dt: str, note: str = "") -> None:
         w = QWidget(); hl = QHBoxLayout(w); hl.setContentsMargins(0, 0, 0, 0); hl.setSpacing(4)
         st_ed = QLineEdit(store); st_ed.setFixedHeight(34); st_ed.setPlaceholderText("Store")
         pr_ed = QLineEdit(price); pr_ed.setFixedSize(84, 34); pr_ed.setPlaceholderText("0.00")
@@ -1110,7 +1192,7 @@ class NoteEditorDialog(QDialog):
         dt_ed = QLineEdit(dt); dt_ed.setFixedSize(98, 34); dt_ed.setPlaceholderText("YYYY-MM-DD")
         b_del = QPushButton("✕"); b_del.setObjectName("IconDangerBtn"); b_del.setFixedSize(30, 30)
         hl.addWidget(st_ed, 1); hl.addWidget(pr_ed); hl.addWidget(c_cb); hl.addWidget(dt_ed); hl.addWidget(b_del)
-        entry = (w, st_ed, pr_ed, c_cb, dt_ed); self._prod_price_rows.append(entry); self._prod_price_host.addWidget(w)
+        entry = (w, st_ed, pr_ed, c_cb, dt_ed, note); self._prod_price_rows.append(entry); self._prod_price_host.addWidget(w)
         b_del.clicked.connect(lambda: self._remove_row(self._prod_price_rows, entry, w))
 
     def _add_product_spec_row(self, name: str, val: str, unit: str) -> None:
@@ -1139,7 +1221,7 @@ class NoteEditorDialog(QDialog):
         ih.addWidget(b_ai); cl.addLayout(ih)
         self._comp_item_rows = []; self._comp_item_host = QVBoxLayout(); self._comp_item_host.setSpacing(4); cl.addLayout(self._comp_item_host)
         for it in (ex.get("items") or [{"name": "", "price": "", "currency": "USD"}, {"name": "", "price": "", "currency": "USD"}]):
-            self._add_comp_item_row(str(it.get("name") or ""), str(it.get("price") or ""), str(it.get("currency") or "USD"), str(it.get("rating") or "0"), bool(it.get("is_recommended", False)))
+            self._add_comp_item_row(str(it.get("name") or ""), _num_str(it.get("price")), str(it.get("currency") or "USD"), _num_str(it.get("rating") if it.get("rating") is not None else "0"), bool(it.get("is_recommended", False)), it.get("product_note_id"))
         rh = QHBoxLayout(); lr = QLabel(i18n.t("lbl_comp_rows")); lr.setWordWrap(True); lr.setObjectName("FieldLabel"); rh.addWidget(lr, 1)
         b_ar = QPushButton(i18n.t("btn_add_comp_row")); b_ar.setObjectName("SecondaryBtn"); b_ar.clicked.connect(lambda: self._add_comp_crit_row("", ""))
         rh.addWidget(b_ar); cl.addLayout(rh)
@@ -1148,7 +1230,7 @@ class NoteEditorDialog(QDialog):
             self._add_comp_crit_row(str(rw.get("criterion") or ""), " | ".join(str(v) for v in (rw.get("values") or [])))
         body_lay.addWidget(self.comparison_panel)
 
-    def _add_comp_item_row(self, name: str, price: str, cur: str, rating: str, rec: bool) -> None:
+    def _add_comp_item_row(self, name: str, price: str, cur: str, rating: str, rec: bool, product_note_id: int | None = None) -> None:
         w = QWidget(); hl = QHBoxLayout(w); hl.setContentsMargins(0, 0, 0, 0); hl.setSpacing(4)
         n_ed = QLineEdit(name); n_ed.setFixedHeight(34); n_ed.setPlaceholderText("Product")
         p_ed = QLineEdit(price); p_ed.setFixedSize(78, 34); p_ed.setPlaceholderText("Price")
@@ -1160,7 +1242,7 @@ class NoteEditorDialog(QDialog):
         chk = QCheckBox("⭐"); chk.setChecked(rec)
         b_del = QPushButton("✕"); b_del.setObjectName("IconDangerBtn"); b_del.setFixedSize(30, 30)
         hl.addWidget(n_ed, 1); hl.addWidget(p_ed); hl.addWidget(c_cb); hl.addWidget(r_ed); hl.addWidget(chk); hl.addWidget(b_del)
-        entry = (w, n_ed, p_ed, c_cb, r_ed, chk); self._comp_item_rows.append(entry); self._comp_item_host.addWidget(w)
+        entry = (w, n_ed, p_ed, c_cb, r_ed, chk, product_note_id); self._comp_item_rows.append(entry); self._comp_item_host.addWidget(w)
         b_del.clicked.connect(lambda: self._remove_row(self._comp_item_rows, entry, w))
 
     def _add_comp_crit_row(self, crit: str, vals_pipe: str) -> None:
@@ -1195,20 +1277,20 @@ class NoteEditorDialog(QDialog):
             if idx >= 0:
                 self.env_loc_cb.setCurrentIndex(idx)
         loc_row.addWidget(self.env_loc_cb, 1)
-        b_fw = QPushButton(i18n.t("btn_fetch_weather")); b_fw.setObjectName("SecondaryBtn"); b_fw.setFixedHeight(34); b_fw.clicked.connect(self._on_fetch_weather)
-        loc_row.addWidget(b_fw); el.addLayout(loc_row)
+        self.btn_fetch_weather = QPushButton(i18n.t("btn_fetch_weather")); self.btn_fetch_weather.setObjectName("SecondaryBtn"); self.btn_fetch_weather.setFixedHeight(34); self.btn_fetch_weather.clicked.connect(self._on_fetch_weather)
+        loc_row.addWidget(self.btn_fetch_weather); el.addLayout(loc_row)
         w = ex.get("weather") or {}; w_row = QHBoxLayout()
-        self.w_tmax, self.w_tmin, self.w_hum, self.w_wind, self.w_rain = QLineEdit(str(w.get("temp_max") or "")), QLineEdit(str(w.get("temp_min") or "")), QLineEdit(str(w.get("humidity_pct") or "")), QLineEdit(str(w.get("wind_kmh") or "")), QLineEdit(str(w.get("rain_mm") or ""))
+        self.w_tmax, self.w_tmin, self.w_hum, self.w_wind, self.w_rain = QLineEdit(_num_str(w.get("temp_max"))), QLineEdit(_num_str(w.get("temp_min"))), QLineEdit(_num_str(w.get("humidity_pct"))), QLineEdit(_num_str(w.get("wind_kmh"))), QLineEdit(_num_str(w.get("rain_mm")))
         for x, ph in ((self.w_tmax, "Tmax °C"), (self.w_tmin, "Tmin °C"), (self.w_hum, "Hum %"), (self.w_wind, "Wind km/h"), (self.w_rain, "Rain mm")):
             x.setPlaceholderText(ph); x.setFixedHeight(32); w_row.addWidget(x)
         el.addLayout(w_row)
         wa = ex.get("water") or {}; wa_row = QHBoxLayout()
-        self.wa_src, self.wa_ph, self.wa_ec, self.wa_tds, self.wa_sar = QLineEdit(str(wa.get("source") or "")), QLineEdit(str(wa.get("ph") or "")), QLineEdit(str(wa.get("ec") or "")), QLineEdit(str(wa.get("tds") or "")), QLineEdit(str(wa.get("sar") or ""))
+        self.wa_src, self.wa_ph, self.wa_ec, self.wa_tds, self.wa_sar = QLineEdit(str(wa.get("source") or "")), QLineEdit(_num_str(wa.get("ph"))), QLineEdit(_num_str(wa.get("ec"))), QLineEdit(_num_str(wa.get("tds"))), QLineEdit(_num_str(wa.get("sar")))
         for x, ph in ((self.wa_src, "Water Source"), (self.wa_ph, "pH"), (self.wa_ec, "EC dS/m"), (self.wa_tds, "TDS ppm"), (self.wa_sar, "SAR")):
             x.setPlaceholderText(ph); x.setFixedHeight(32); wa_row.addWidget(x)
         el.addLayout(wa_row)
         so = ex.get("soil") or {}; so_row = QHBoxLayout()
-        self.so_tex, self.so_ph, self.so_ec, self.so_om, self.so_npk = QLineEdit(str(so.get("texture") or "")), QLineEdit(str(so.get("ph") or "")), QLineEdit(str(so.get("ec") or "")), QLineEdit(str(so.get("om_pct") or "")), QLineEdit(str(so.get("npk") or ""))
+        self.so_tex, self.so_ph, self.so_ec, self.so_om, self.so_npk = QLineEdit(str(so.get("texture") or "")), QLineEdit(_num_str(so.get("ph"))), QLineEdit(_num_str(so.get("ec"))), QLineEdit(_num_str(so.get("om_pct"))), QLineEdit(str(so.get("npk") or ""))
         for x, ph in ((self.so_tex, "Soil Texture"), (self.so_ph, "Soil pH"), (self.so_ec, "Soil EC"), (self.so_om, "OM %"), (self.so_npk, "N-P-K")):
             x.setPlaceholderText(ph); x.setFixedHeight(32); so_row.addWidget(x)
         el.addLayout(so_row)
@@ -1217,7 +1299,7 @@ class NoteEditorDialog(QDialog):
         ch.addWidget(b_cm); el.addLayout(ch)
         self._env_metric_rows = []; self._env_metric_host = QVBoxLayout(); self._env_metric_host.setSpacing(4); el.addLayout(self._env_metric_host)
         for m in ex.get("custom_metrics") or []:
-            self._add_env_metric_row(str(m.get("name") or ""), str(m.get("value") or ""), str(m.get("unit") or ""), str(m.get("ref_limit") or ""))
+            self._add_env_metric_row(str(m.get("name") or ""), _num_str(m.get("value")), str(m.get("unit") or ""), str(m.get("ref_limit") or ""))
         body_lay.addWidget(self.environment_panel)
 
     def _add_env_metric_row(self, name: str, val: str, unit: str, ref: str) -> None:
@@ -1231,6 +1313,14 @@ class NoteEditorDialog(QDialog):
         entry = (w, n_ed, v_ed, u_ed, r_ed); self._env_metric_rows.append(entry); self._env_metric_host.addWidget(w)
         b_del.clicked.connect(lambda: self._remove_row(self._env_metric_rows, entry, w))
 
+    def done(self, result: int) -> None:
+        self._closed = True
+        super().done(result)
+
+    def closeEvent(self, event) -> None:
+        self._closed = True
+        super().closeEvent(event)
+
     def _on_fetch_weather(self) -> None:
         lid, lat, lng = self.env_loc_cb.currentData(), 29.9602, 31.2569
         if lid:
@@ -1240,13 +1330,22 @@ class NoteEditorDialog(QDialog):
                     if m.get("center_lat") is not None and m.get("center_lng") is not None:
                         lat, lng = float(m["center_lat"]), float(m["center_lng"])
                     break
+        self.btn_fetch_weather.setEnabled(False)
+        QThreadPool.globalInstance().start(_WeatherFetchTask(lat, lng, self._weather_bus))
+
+    def _on_weather_fetch_done(self, ok: bool, payload: Any) -> None:
+        if self._closed:
+            return
         try:
-            res = fetch_weather_for_coords(lat, lng)
-            for k, ed in (("temp_max", self.w_tmax), ("temp_min", self.w_tmin), ("humidity_pct", self.w_hum), ("wind_kmh", self.w_wind), ("rain_mm", self.w_rain)):
-                if res.get(k) is not None:
-                    ed.setText(str(res[k]))
-        except Exception:
-            QMessageBox.warning(self, self.i18n.t("err_title"), self.i18n.t("rates_updated_fail"))
+            self.btn_fetch_weather.setEnabled(True)
+            if ok and isinstance(payload, dict):
+                for k, ed in (("temp_max", self.w_tmax), ("temp_min", self.w_tmin), ("humidity_pct", self.w_hum), ("wind_kmh", self.w_wind), ("rain_mm", self.w_rain)):
+                    if payload.get(k) is not None:
+                        ed.setText(str(payload[k]))
+            else:
+                QMessageBox.warning(self, self.i18n.t("err_title"), self.i18n.t("weather_fetch_fail"))
+        except RuntimeError:
+            pass
 
     def _build_bio_panel(self, body_lay: QVBoxLayout, ex: dict[str, Any]) -> None:
         i18n = self.i18n
@@ -1257,6 +1356,15 @@ class NoteEditorDialog(QDialog):
         self.bio_tpl_cb = QComboBox(); self.bio_tpl_cb.setFixedHeight(34); self.bio_tpl_cb.addItem(f"— {i18n.t('lbl_bio_template')} —", None)
         for t in (self._service.list_bio_templates() if self._service else DEFAULT_BIO_TEMPLATES):
             self.bio_tpl_cb.addItem(t["name"], t)
+        ex_tpl = str(ex.get("template_name") or "").strip()
+        if ex_tpl:
+            self.bio_tpl_cb.blockSignals(True)
+            tidx = self.bio_tpl_cb.findText(ex_tpl)
+            if tidx < 0:
+                self.bio_tpl_cb.addItem(ex_tpl, None)
+                tidx = self.bio_tpl_cb.count() - 1
+            self.bio_tpl_cb.setCurrentIndex(tidx)
+            self.bio_tpl_cb.blockSignals(False)
         self.bio_tpl_cb.currentIndexChanged.connect(self._on_apply_bio_template)
         tr.addWidget(self.bio_tpl_cb, 1)
         b_save_tpl = QPushButton(i18n.t("btn_save_bio_template")); b_save_tpl.setObjectName("SecondaryBtn"); b_save_tpl.setFixedHeight(34); b_save_tpl.clicked.connect(self._on_save_bio_template)
@@ -1274,7 +1382,10 @@ class NoteEditorDialog(QDialog):
         mh.addWidget(b_am); bl.addLayout(mh)
         self._bio_rows = []; self._bio_host = QVBoxLayout(); self._bio_host.setSpacing(4); bl.addLayout(self._bio_host)
         for m in ex.get("measurements") or []:
-            self._add_bio_measurement_row(str(m.get("name") or ""), str(m.get("value_text") or m.get("value") or ""), str(m.get("unit") or ""), str(m.get("category") or ""), str(m.get("note") or ""))
+            raw_mv = m.get("value_text")
+            if raw_mv in (None, ""):
+                raw_mv = m.get("value")
+            self._add_bio_measurement_row(str(m.get("name") or ""), _num_str(raw_mv), str(m.get("unit") or ""), str(m.get("category") or ""), str(m.get("note") or ""))
         body_lay.addWidget(self.bio_panel)
 
     def _add_bio_measurement_row(self, name: str, val: str, unit: str, cat: str, note: str) -> None:
@@ -1303,7 +1414,11 @@ class NoteEditorDialog(QDialog):
             fields = [{"name": n.text().strip(), "unit": u.text().strip(), "category": c.text().strip()} for _w, n, _v, u, c, _nt in self._bio_rows if n.text().strip()]
             if fields:
                 saved = self._service.save_bio_template(name.strip(), fields)
-                self.bio_tpl_cb.addItem(saved["name"], saved)
+                idx = self.bio_tpl_cb.findText(saved["name"])
+                if idx >= 0:
+                    self.bio_tpl_cb.setItemData(idx, saved)
+                else:
+                    self.bio_tpl_cb.addItem(saved["name"], saved)
 
     def _build_engineering_panel(self, body_lay: QVBoxLayout, ex: dict[str, Any]) -> None:
         i18n = self.i18n
@@ -1312,7 +1427,11 @@ class NoteEditorDialog(QDialog):
         lbl = QLabel(f"📐 {i18n.t('lbl_eng_details')}"); lbl.setObjectName("PanelTitle"); gl.addWidget(lbl)
         cfg = QHBoxLayout(); cfg.setSpacing(6)
         self.eng_unit_cb = QComboBox(); self.eng_unit_cb.setFixedHeight(34)
-        for u in ("m", "cm", "mm", "ft", "in"):
+        base_units = ["m", "cm", "mm", "km", "ft", "in"]
+        ex_u = str(ex.get("scale_unit") or "m").strip() or "m"
+        if ex_u not in base_units:
+            base_units.append(ex_u)
+        for u in base_units:
             self.eng_unit_cb.addItem(u, u)
         self.eng_unit_cb.setCurrentIndex(max(0, self.eng_unit_cb.findData(str(ex.get("scale_unit") or "m"))))
         self.eng_ppu_ed = QLineEdit(str(ex.get("pixels_per_unit") or 40.0)); self.eng_ppu_ed.setFixedHeight(34); self.eng_ppu_ed.setPlaceholderText("px/unit")
@@ -1358,11 +1477,22 @@ class NoteEditorDialog(QDialog):
         l = QLabel(label)
         l.setObjectName("FieldLabel")
         lay.addWidget(l)
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(4)
         ed = QLineEdit(val)
         ed.setFixedHeight(34)
         if ph:
             ed.setPlaceholderText(ph)
-        lay.addWidget(ed)
+        row.addWidget(ed, 1)
+        btn_cp = QPushButton("📋")
+        btn_cp.setObjectName("IconBtn")
+        btn_cp.setFixedSize(30, 30)
+        btn_cp.setCursor(Qt.PointingHandCursor)
+        btn_cp.setToolTip("نسخ / Copy")
+        btn_cp.clicked.connect(lambda _=False, e=ed, b=btn_cp: copy_to_clipboard(e.text(), b))
+        row.addWidget(btn_cp)
+        lay.addLayout(row)
         return ed
 
     # ------------------------------------------------------------------
@@ -1502,7 +1632,11 @@ class NoteEditorDialog(QDialog):
         sp_cb.addItem(self.i18n.t("split_whole"), 1)
         for n_p in (2, 3, 4, 5, 6):
             sp_cb.addItem(self.i18n.t("split_parts_fmt", n=n_p), n_p)
-        si = sp_cb.findData(max(1, int(splits)))
+        clean_splits = max(1, int(splits))
+        si = sp_cb.findData(clean_splits)
+        if si < 0:
+            sp_cb.addItem(self.i18n.t("split_parts_fmt", n=clean_splits), clean_splits)
+            si = sp_cb.findData(clean_splits)
         sp_cb.setCurrentIndex(max(0, si))
         nt_ed = QLineEdit(notes)
         nt_ed.setFixedHeight(34)
@@ -1664,9 +1798,12 @@ class NoteEditorDialog(QDialog):
         pts: list[dict[str, Any]] = []
         for _w, la, ln, lb in self._point_rows:
             try:
-                pts.append({"latitude": float(la.text().strip()), "longitude": float(ln.text().strip()), "label": lb.text().strip()})
+                lat_f = float(la.text().strip())
+                lng_f = float(ln.text().strip())
             except ValueError:
                 continue
+            if math.isfinite(lat_f) and math.isfinite(lng_f) and -90.0 <= lat_f <= 90.0 and -180.0 <= lng_f <= 180.0:
+                pts.append({"latitude": lat_f, "longitude": lng_f, "label": lb.text().strip()})
         return pts
 
     def _on_pick_location_satellite(self) -> None:
@@ -1697,7 +1834,8 @@ class NoteEditorDialog(QDialog):
         if not fp:
             return
         dlg = ImageDescriptorDialog(self.i18n, Path(fp).name, theme=self.theme, scheme=self.scheme, parent=self)
-        dlg.exec()
+        if dlg.exec() != QDialog.Accepted:
+            return
         meta = dlg.get_metadata()
         self._images.append({"path": fp, **meta})
         self._refresh_images_list()
@@ -1750,15 +1888,31 @@ class NoteEditorDialog(QDialog):
                 QMessageBox.warning(self, self.i18n.t("err_title"), self.i18n.t("word_counter", count=wc, max=COMPOUND_TITLE_MAX_WORDS))
                 return
 
-        if nt == "location":
+        if nt == "contact":
+            try:
+                validate_contact_payload({
+                    "latitude": self.c_lat_ed.text().strip(),
+                    "longitude": self.c_lng_ed.text().strip(),
+                })
+            except ValueError:
+                QMessageBox.warning(self, self.i18n.t("err_title"), self.i18n.t("err_invalid_coords"))
+                return
+        elif nt == "location":
             pts = self._collect_location_points()
             gtype = str(self.geom_combo.currentData() or "point")
             req = 1 if gtype == "point" else (2 if gtype in ("path", "rectangle") else 3)
             if len(pts) < req:
-                QMessageBox.warning(self, self.i18n.t("err_title"), f"Requires at least {req} coordinate point(s).")
+                QMessageBox.warning(self, self.i18n.t("err_title"), f"Requires at least {req} valid coordinate point(s).")
+                return
+            try:
+                validate_location_payload({"geometry_type": gtype, "points": pts})
+            except ValueError:
+                QMessageBox.warning(self, self.i18n.t("err_title"), self.i18n.t("err_invalid_coords"))
                 return
         elif nt == "bookmark":
-            if not self.bm_url_ed.text().strip():
+            try:
+                validate_bookmark_payload({"url": self.bm_url_ed.text().strip()})
+            except ValueError:
                 QMessageBox.warning(self, self.i18n.t("err_title"), self.i18n.t("lbl_bookmark_url"))
                 return
         elif nt == "citation":
@@ -1793,25 +1947,38 @@ class NoteEditorDialog(QDialog):
             "is_pinned": self.chk_pinned.isChecked(),
             "image_paths": list(self._images),
         }
+        ex_root = self.existing or {}
         if nt == "contact":
+            ex_c = ex_root.get("contact_data") or {}
             lat_v = self.c_lat_ed.text().strip()
             lng_v = self.c_lng_ed.text().strip()
+            try:
+                clean_lat = float(lat_v) if lat_v else None
+            except ValueError:
+                clean_lat = None
+            try:
+                clean_lng = float(lng_v) if lng_v else None
+            except ValueError:
+                clean_lng = None
             payload["contact_data"] = {
                 "full_name": self.c_name_ed.text().strip(),
                 "email": self.c_email_ed.text().strip(),
                 "home_address": self.c_home_ed.text().strip(),
                 "work_address": self.c_work_ed.text().strip(),
-                "latitude": float(lat_v) if lat_v else None,
-                "longitude": float(lng_v) if lng_v else None,
+                "latitude": clean_lat,
+                "longitude": clean_lng,
+                "notes": str(ex_c.get("notes") or ""),
                 "phones": [{"label": l.text().strip(), "phone_number": n.text().strip()} for _w, l, n in self._phone_rows if n.text().strip()],
                 "websites": [{"label": l.text().strip(), "url": u.text().strip()} for _w, l, u in self._website_rows if u.text().strip()],
             }
         elif nt == "location":
+            ex_l = ex_root.get("location_data") or {}
             payload["location_data"] = {
                 "geometry_type": str(self.geom_combo.currentData() or "point"),
                 "address_text": self.loc_addr_ed.text().strip(),
                 "contact_note_id": self.loc_contact_combo.currentData(),
                 "address_slot": str(self.loc_slot_combo.currentData() or "none"),
+                "notes": str(ex_l.get("notes") or ""),
                 "points": self._collect_location_points(),
             }
         elif nt == "bookmark":
@@ -1832,6 +1999,7 @@ class NoteEditorDialog(QDialog):
                 "custom_details": [{"field_name": k.text().strip(), "field_value": v.text().strip()} for _w, k, v in self._custom_detail_rows if k.text().strip()],
             }
         elif nt == "procedure":
+            ex_pr = ex_root.get("procedure_data") or {}
             ings: list[dict[str, Any]] = []
             for _w, n, q, u, sp, nt_ed in self._ingredient_rows:
                 if n.text().strip():
@@ -1853,6 +2021,8 @@ class NoteEditorDialog(QDialog):
                     stps.append({"instruction": ins.text().strip(), "duration_value": dv_f, "duration_unit": str(du.currentData() or "minutes")})
             payload["procedure_data"] = {
                 "domain": str(self.proc_domain_combo.currentData() or "general"),
+                "default_splits": int(ex_pr.get("default_splits") or 1),
+                "summary_notes": str(ex_pr.get("summary_notes") or ""),
                 "ingredients": ings,
                 "steps": stps,
             }
@@ -1867,6 +2037,7 @@ class NoteEditorDialog(QDialog):
                 "status": str(self.appt_status_combo.currentData() or "scheduled"),
             }
         elif nt == "meter":
+            ex_m = ex_root.get("meter_data") or {}
             readings = []
             for _w, d, v, n in self._meter_rows:
                 if v.text().strip():
@@ -1878,20 +2049,22 @@ class NoteEditorDialog(QDialog):
                 up = float(self.m_price_ed.text().strip() or 0.0)
             except ValueError:
                 up = 0.0
-            payload["meter_data"] = {"meter_type": str(self.m_type_cb.currentData() or "electricity"), "meter_number": self.m_num_ed.text().strip(), "unit": self.m_unit_ed.text().strip() or "kWh", "unit_price": up, "currency": str(self.m_cur_cb.currentData() or "EGP"), "readings": readings}
+            payload["meter_data"] = {"meter_type": str(self.m_type_cb.currentData() or "electricity"), "meter_number": self.m_num_ed.text().strip(), "unit": self.m_unit_ed.text().strip() or "kWh", "unit_price": up, "currency": str(self.m_cur_cb.currentData() or "EGP"), "notes": str(ex_m.get("notes") or ""), "readings": readings}
         elif nt == "product":
+            ex_p = ex_root.get("product_data") or {}
             prices = []
-            for _w, st, pr, c_cb, dt in self._prod_price_rows:
+            for _w, st, pr, c_cb, dt, p_note in self._prod_price_rows:
                 if pr.text().strip():
                     try:
-                        prices.append({"store_name": st.text().strip(), "price": float(pr.text().strip()), "currency": str(c_cb.currentData() or "EGP"), "price_date": dt.text().strip()})
+                        prices.append({"store_name": st.text().strip(), "price": float(pr.text().strip()), "currency": str(c_cb.currentData() or "EGP"), "price_date": dt.text().strip(), "note": p_note})
                     except ValueError:
                         pass
             specs = [{"spec_name": n.text().strip(), "spec_value": v.text().strip(), "unit": u.text().strip()} for _w, n, v, u in self._prod_spec_rows if n.text().strip()]
-            payload["product_data"] = {"category": self.p_cat_ed.text().strip(), "brand": self.p_brand_ed.text().strip(), "currency": str(self.p_cur_cb.currentData() or "EGP"), "prices": prices, "specs": specs}
+            payload["product_data"] = {"category": self.p_cat_ed.text().strip(), "brand": self.p_brand_ed.text().strip(), "currency": str(self.p_cur_cb.currentData() or "EGP"), "notes": str(ex_p.get("notes") or ""), "prices": prices, "specs": specs}
         elif nt == "comparison":
+            ex_cmp = ex_root.get("comparison_data") or {}
             items = []
-            for _w, n, p, c_cb, r, chk in self._comp_item_rows:
+            for _w, n, p, c_cb, r, chk, pid in self._comp_item_rows:
                 if n.text().strip():
                     try:
                         pv = float(p.text().strip() or 0.0)
@@ -1901,10 +2074,11 @@ class NoteEditorDialog(QDialog):
                         rv = float(r.text().strip() or 0.0)
                     except ValueError:
                         rv = 0.0
-                    items.append({"name": n.text().strip(), "price": pv, "currency": str(c_cb.currentData() or "USD"), "rating": rv, "is_recommended": chk.isChecked()})
+                    items.append({"product_note_id": pid, "name": n.text().strip(), "price": pv, "currency": str(c_cb.currentData() or "USD"), "rating": rv, "is_recommended": chk.isChecked()})
             rows = [{"criterion": c.text().strip(), "values": [x.strip() for x in v.text().split("|")]} for _w, c, v in self._comp_crit_rows if c.text().strip()]
-            payload["comparison_data"] = {"display_currency": str(self.comp_cur_cb.currentData() or "USD"), "items": items, "rows": rows}
+            payload["comparison_data"] = {"display_currency": str(self.comp_cur_cb.currentData() or "USD"), "summary_notes": str(ex_cmp.get("summary_notes") or ""), "items": items, "rows": rows}
         elif nt == "environment":
+            ex_env = ex_root.get("environment_data") or {}
             payload["environment_data"] = {
                 "env_kind": str(self.env_kind_cb.currentData() or "combined"), "measured_at": self.env_date_ed.text().strip(),
                 "station_or_lab": self.env_station_ed.text().strip(), "location_note_id": self.env_loc_cb.currentData(),
@@ -1912,11 +2086,24 @@ class NoteEditorDialog(QDialog):
                 "water": {"source": self.wa_src.text().strip(), "ph": self.wa_ph.text().strip(), "ec": self.wa_ec.text().strip(), "tds": self.wa_tds.text().strip(), "sar": self.wa_sar.text().strip()},
                 "soil": {"texture": self.so_tex.text().strip(), "ph": self.so_ph.text().strip(), "ec": self.so_ec.text().strip(), "om_pct": self.so_om.text().strip(), "npk": self.so_npk.text().strip()},
                 "custom_metrics": [{"name": n.text().strip(), "value": v.text().strip(), "unit": u.text().strip(), "ref_limit": r.text().strip()} for _w, n, v, u, r in self._env_metric_rows if n.text().strip()],
+                "notes": str(ex_env.get("notes") or ""),
             }
         elif nt == "bio":
+            ex_bio = ex_root.get("bio_data") or {}
             ms = [{"name": n.text().strip(), "value": v.text().strip(), "unit": u.text().strip(), "category": c.text().strip(), "note": nt_ed.text().strip()} for _w, n, v, u, c, nt_ed in self._bio_rows if n.text().strip()]
-            payload["bio_data"] = {"experiment_code": self.b_code_ed.text().strip(), "replicate": self.b_rep_ed.text().strip(), "species": self.b_sp_ed.text().strip(), "stage": self.b_stage_ed.text().strip(), "template_name": self.bio_tpl_cb.currentText() if self.bio_tpl_cb.currentIndex() > 0 else "", "measurements": ms}
+            payload["bio_data"] = {
+                "experiment_code": self.b_code_ed.text().strip(), "replicate": self.b_rep_ed.text().strip(),
+                "species": self.b_sp_ed.text().strip(), "stage": self.b_stage_ed.text().strip(),
+                "measured_at": str(ex_bio.get("measured_at") or ""),
+                "template_name": self.bio_tpl_cb.currentText() if self.bio_tpl_cb.currentIndex() > 0 else "",
+                "location_note_id": ex_bio.get("location_note_id"),
+                "env_note_id": ex_bio.get("env_note_id"),
+                "procedure_note_id": ex_bio.get("procedure_note_id"),
+                "notes": str(ex_bio.get("notes") or ""),
+                "measurements": ms,
+            }
         elif nt == "engineering":
+            ex_eng = ex_root.get("engineering_data") or {}
             try:
                 ppu = float(self.eng_ppu_ed.text().strip() or 40.0)
             except ValueError:
@@ -1925,5 +2112,5 @@ class NoteEditorDialog(QDialog):
                 depth = float(self.eng_depth_ed.text().strip() or 0.0)
             except ValueError:
                 depth = 0.0
-            payload["engineering_data"] = {"scale_unit": str(self.eng_unit_cb.currentData() or "m"), "pixels_per_unit": ppu, "depth_or_height": depth, "shape_3d": str(self.eng_shape3d_cb.currentData() or "prism"), "sketch": self.eng_canvas.get_sketch_dict()}
+            payload["engineering_data"] = {"scale_unit": str(self.eng_unit_cb.currentData() or "m"), "pixels_per_unit": ppu, "depth_or_height": depth, "shape_3d": str(self.eng_shape3d_cb.currentData() or "prism"), "sketch": self.eng_canvas.get_sketch_dict(), "notes": str(ex_eng.get("notes") or "")}
         return payload

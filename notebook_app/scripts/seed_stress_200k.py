@@ -131,7 +131,9 @@ def generate_dataset(
 
     # حذف الفهارس مؤقتًا لتسريع الإدراج المجمّع ثم إعادة بنائها في النهاية
     for _table, _ddl in _INDEX_DDL:
-        cur.execute(f"DROP INDEX IF EXISTS {_ddl.split()[5]}")
+        tokens = _ddl.split()
+        idx_name = tokens[tokens.index("ON") - 1]
+        cur.execute(f"DROP INDEX IF EXISTS {idx_name}")
     conn.commit()
 
     cur.execute("PRAGMA foreign_keys = OFF;")
@@ -550,7 +552,7 @@ def main(argv: list[str] | None = None) -> int:
                 aux = Path(str(db_path) + suffix)
                 if aux.exists():
                     aux.unlink()
-        generate_dataset(db_path, total_notes=args.notes, lang=args.lang)
+        generate_dataset(db_path, total_notes=max(len(NOTE_TYPES), args.notes), lang=args.lang)
 
     if db_path.exists():
         run_benchmark(db_path)

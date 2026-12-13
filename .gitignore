@@ -15,6 +15,7 @@ data/
 images/
 covers/
 map_tiles/
+audio/
 *.db
 *.db-wal
 *.db-shm

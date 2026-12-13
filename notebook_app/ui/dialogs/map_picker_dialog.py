@@ -123,6 +123,8 @@ class _TileDownloadTask(QRunnable):
                     return
                 data = resp.read()
 
+            if self._should_abort():
+                return
             if not data:
                 self._emit_failed(False)
                 return
@@ -132,12 +134,16 @@ class _TileDownloadTask(QRunnable):
                 self._emit_failed(False)
                 return
 
-            # Atomic write so paintEvent never reads a partially written tile file
-            self.cache_path.parent.mkdir(parents=True, exist_ok=True)
-            tmp_path = self.cache_path.with_name(f".{self.cache_path.name}.{threading.get_ident()}.tmp")
-            tmp_path.write_bytes(data)
-            os.replace(tmp_path, self.cache_path)
-            tmp_path = None
+            # Atomic write so paintEvent never reads a partially written tile file;
+            # disk-cache errors (e.g. Windows file locks) must not discard the valid in-memory image.
+            try:
+                self.cache_path.parent.mkdir(parents=True, exist_ok=True)
+                tmp_path = self.cache_path.with_name(f".{self.cache_path.name}.{threading.get_ident()}.tmp")
+                tmp_path.write_bytes(data)
+                os.replace(tmp_path, self.cache_path)
+                tmp_path = None
+            except OSError:
+                pass
 
             self._emit_ready(img)
         except urllib.error.HTTPError as exc:
@@ -150,6 +156,18 @@ class _TileDownloadTask(QRunnable):
                     tmp_path.unlink(missing_ok=True)
                 except OSError:
                     pass
+
+
+_SHARED_TILE_POOL: QThreadPool | None = None
+
+
+def _get_tile_pool() -> QThreadPool:
+    global _SHARED_TILE_POOL
+    if _SHARED_TILE_POOL is None:
+        pool = QThreadPool()
+        pool.setMaxThreadCount(6)
+        _SHARED_TILE_POOL = pool
+    return _SHARED_TILE_POOL
 
 
 class SatelliteTileMapWidget(QFrame):
@@ -188,8 +206,7 @@ class SatelliteTileMapWidget(QFrame):
         self._closed = False
         self._view_epoch = 0
 
-        self._pool = QThreadPool(self)
-        self._pool.setMaxThreadCount(6)
+        self._pool = _get_tile_pool()
         self._bus = _TileSignalBus(self)
         self._bus.tile_ready.connect(self._on_tile_ready)
         self._bus.tile_failed.connect(self._on_tile_failed)
@@ -399,7 +416,7 @@ class SatelliteTileMapWidget(QFrame):
                 return
             self._request_tile(*k)
 
-        QTimer.singleShot(delay_ms, _retry)
+        QTimer.singleShot(delay_ms, self, _retry)
 
     def paintEvent(self, event) -> None:
         super().paintEvent(event)

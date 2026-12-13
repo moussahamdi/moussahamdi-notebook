@@ -77,7 +77,15 @@ class TouchSketchCanvas(QFrame):
         self._emit_metrics()
         self.update()
 
+    def commit_active(self) -> None:
+        """Finalize any in-progress polygon with 3+ vertices."""
+        if self.tool == "polygon" and len(self._active_pts) >= 3:
+            self._commit_shape("polygon", self._active_pts)
+            self._active_pts = []
+            self.update()
+
     def get_sketch_dict(self) -> dict[str, Any]:
+        self.commit_active()
         return {"shapes": [dict(s) for s in self.shapes]}
 
     def undo(self) -> None:
@@ -125,11 +133,19 @@ class TouchSketchCanvas(QFrame):
         self._emit_metrics()
 
     def event(self, ev: QEvent) -> bool:
-        if self.interactive and ev.type() in (QEvent.TouchBegin, QEvent.TouchUpdate, QEvent.TouchEnd):
+        if self.interactive and ev.type() in (QEvent.TouchBegin, QEvent.TouchUpdate, QEvent.TouchEnd, QEvent.TouchCancel):
             return self._handle_touch(ev)  # type: ignore[arg-type]
         return super().event(ev)
 
     def _handle_touch(self, ev: QTouchEvent) -> bool:
+        if ev.type() == QEvent.TouchCancel:
+            self._last_pinch_dist = self._last_pinch_center = None
+            self._drawing = False
+            if self.tool != "polygon":
+                self._active_pts = []
+            self.update()
+            ev.accept()
+            return True
         pts = ev.points()
         if len(pts) >= 2:
             p1, p2 = pts[0].position(), pts[1].position()
@@ -139,6 +155,8 @@ class TouchSketchCanvas(QFrame):
                 self.zoom = max(0.3, min(4.0, self.zoom * (dist / self._last_pinch_dist)))
                 self.pan += (center - self._last_pinch_center)
             self._last_pinch_dist, self._last_pinch_center, self._drawing = dist, center, False
+            if self.tool != "polygon":
+                self._active_pts = []
             self.update(); ev.accept()
             return True
         if ev.type() == QEvent.TouchEnd:
@@ -213,16 +231,22 @@ class TouchSketchCanvas(QFrame):
     def _pointer_up(self, pos: QPointF) -> None:
         if not self._drawing:
             return
+        self._pointer_move(pos)
         self._drawing = False
         if len(self._active_pts) >= 2:
-            self._commit_shape(self.tool, self._active_pts)
+            p0, p1 = self._active_pts[0], self._active_pts[-1]
+            span = max(math.hypot(pt[0] - p0[0], pt[1] - p0[1]) for pt in self._active_pts[1:])
+            if span > 1e-3 or (self.tool == "freehand" and math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 1e-3):
+                self._commit_shape(self.tool, self._active_pts)
         self._active_pts = []; self.update()
 
     def paintEvent(self, event) -> None:
         super().paintEvent(event)
+        w, h = self.width(), self.height()
+        if w <= 2 or h <= 2:
+            return
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing, True)
-        w, h = self.width(), self.height()
         clip = QPainterPath()
         clip.addRoundedRect(QRectF(1, 1, w - 2, h - 2), 11, 11)
         p.setClipPath(clip)
@@ -251,6 +275,7 @@ class TouchSketchCanvas(QFrame):
         if preview:
             pen.setStyle(Qt.DashLine)
         p.setPen(pen)
+        p.setBrush(Qt.NoBrush)
         fill = QColor(col); fill.setAlpha(45)
         spts = [self._world_to_screen(float(pt[0]), float(pt[1])) for pt in pts]
         if kind in ("freehand", "line") and len(spts) >= 2:

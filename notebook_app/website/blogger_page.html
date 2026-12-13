@@ -1,0 +1,690 @@
+<!-- MOUSSAHAMDI Notebook 1.3.0 Gold — Blogger Page (6 Languages, Minimal Dark Theme) -->
+<!-- Paste into Blogger: Pages -> New Page -> HTML View (عرض HTML), then Publish without switching to Compose View -->
+<style>
+#mh-nb-page{--bg:#0e1116;--surface:#141921;--surface-2:#19202a;--border:#242c38;--border-hover:#364254;--text:#eef2f7;--muted:#9aa7b8;--soft:#768396;--accent:#2ec995;--accent-hover:#3dd9a5;--accent-fg:#051d14;--gold:#f5b63f;--gold-fg:#1e1302;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:12px;max-width:920px;margin:16px auto;padding:28px 26px 24px;font-family:"Segoe UI","Noto Sans Arabic","Cairo","Tahoma",system-ui,-apple-system,sans-serif;font-size:15.5px;line-height:1.75;box-sizing:border-box;overflow-wrap:break-word}
+#mh-nb-page *,#mh-nb-page *::before,#mh-nb-page *::after{box-sizing:border-box}
+#mh-nb-page a{color:var(--accent);text-decoration:none;transition:color .15s ease,border-color .15s ease,background .15s ease}
+#mh-nb-page a:hover{color:var(--accent-hover)}
+#mh-nb-page h1,#mh-nb-page h2,#mh-nb-page h3,#mh-nb-page p,#mh-nb-page ul{margin:0;padding:0;color:inherit}
+#mh-nb-page .mh-lang-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding-bottom:18px;margin-bottom:24px;border-bottom:1px solid var(--border)}
+#mh-nb-page .mh-brand-mini{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.2px}
+#mh-nb-page .mh-brand-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block}
+#mh-nb-page .mh-lang-tabs{display:flex;flex-wrap:wrap;gap:6px}
+#mh-nb-page .mh-lang-btn{appearance:none;background:var(--surface);color:var(--muted);border:1px solid var(--border);border-radius:7px;padding:6px 12px;font-family:inherit;font-size:13px;font-weight:600;line-height:1.2;cursor:pointer;transition:all .15s ease}
+#mh-nb-page .mh-lang-btn:hover{color:var(--text);border-color:var(--border-hover);background:var(--surface-2)}
+#mh-nb-page .mh-lang-btn.is-active{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:700}
+#mh-nb-page .mh-panel{display:none}
+#mh-nb-page .mh-panel.is-active{display:block;animation:mhFade .2s ease}
+@keyframes mhFade{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+#mh-nb-page .mh-hero{padding:6px 0 26px;border-bottom:1px solid var(--border);margin-bottom:26px}
+#mh-nb-page .mh-badges{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px}
+#mh-nb-page .mh-badge{display:inline-block;padding:3px 10px;border-radius:6px;font-size:12px;font-weight:700;line-height:1.4;background:var(--surface-2);color:var(--muted);border:1px solid var(--border)}
+#mh-nb-page .mh-badge-gold{background:var(--gold);color:var(--gold-fg);border-color:var(--gold)}
+#mh-nb-page .mh-badge-free{background:rgba(46,201,149,.12);color:var(--accent);border-color:rgba(46,201,149,.3)}
+#mh-nb-page .mh-title{font-size:28px;font-weight:800;line-height:1.35;color:#f7f9fc;margin-bottom:12px}
+#mh-nb-page .mh-lead{font-size:16px;color:var(--muted);margin-bottom:20px;max-width:780px}
+#mh-nb-page .mh-actions{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:22px}
+#mh-nb-page .mh-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 18px;border-radius:8px;font-size:14px;font-weight:700;line-height:1.2;border:1px solid transparent;cursor:pointer}
+#mh-nb-page .mh-btn-primary{background:var(--accent);color:var(--accent-fg)}
+#mh-nb-page .mh-btn-primary:hover{background:var(--accent-hover);color:var(--accent-fg)}
+#mh-nb-page .mh-btn-ghost{background:var(--surface);color:var(--text);border-color:var(--border)}
+#mh-nb-page .mh-btn-ghost:hover{background:var(--surface-2);border-color:var(--border-hover);color:#fff}
+#mh-nb-page .mh-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#mh-nb-page .mh-stat{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:12px 14px}
+#mh-nb-page .mh-stat-num{display:block;font-size:20px;font-weight:800;color:#fff;line-height:1.25}
+#mh-nb-page .mh-stat-lbl{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
+#mh-nb-page .mh-sec{margin-bottom:28px}
+#mh-nb-page .mh-sec-title{font-size:19px;font-weight:800;color:#f4f7fb;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+#mh-nb-page .mh-sec-intro{color:var(--muted);margin-bottom:14px;font-size:15px}
+#mh-nb-page .mh-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#mh-nb-page .mh-grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#mh-nb-page .mh-card{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:13px 15px;transition:border-color .15s ease}
+#mh-nb-page .mh-card:hover{border-color:var(--border-hover)}
+#mh-nb-page .mh-card h3{font-size:14.5px;font-weight:700;color:#f3f6fa;margin-bottom:4px}
+#mh-nb-page .mh-card p{font-size:13.5px;color:var(--muted);line-height:1.6}
+#mh-nb-page .mh-list{list-style:none;display:grid;gap:8px}
+#mh-nb-page .mh-list li{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 14px;font-size:14.5px;color:var(--text)}
+#mh-nb-page .mh-list strong{color:#fff}
+#mh-nb-page .mh-table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:9px;background:var(--surface)}
+#mh-nb-page table.mh-table{width:100%;border-collapse:collapse;font-size:14px}
+#mh-nb-page table.mh-table th,#mh-nb-page table.mh-table td{padding:10px 14px;border-bottom:1px solid var(--border);text-align:start}
+#mh-nb-page table.mh-table tr:last-child td{border-bottom:none}
+#mh-nb-page table.mh-table th{background:var(--surface-2);color:var(--muted);font-weight:700;font-size:13px}
+#mh-nb-page .mh-fast{color:var(--accent);font-weight:700}
+#mh-nb-page code:not(.mh-code){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em;background:var(--surface-2);border:1px solid var(--border);border-radius:4px;padding:1px 5px;color:#d6e2f0}
+#mh-nb-page .mh-code{display:block;direction:ltr;text-align:left;background:#0a0d11;border:1px solid var(--border);border-radius:8px;padding:12px 14px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;line-height:1.6;color:#d6e2f0;overflow-x:auto;margin-top:12px;white-space:pre}
+#mh-nb-page .mh-note-box{background:var(--surface);border:1px solid var(--border);border-inline-start:3px solid var(--accent);border-radius:8px;padding:12px 15px;font-size:14px;color:var(--muted);margin-top:12px}
+#mh-nb-page .mh-footer{margin-top:26px;padding-top:18px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--soft)}
+#mh-nb-page .mh-footer-links{display:flex;flex-wrap:wrap;gap:14px}
+@media (max-width:740px){#mh-nb-page{padding:18px 15px}#mh-nb-page .mh-title{font-size:22px}#mh-nb-page .mh-stats{grid-template-columns:repeat(2,minmax(0,1fr))}#mh-nb-page .mh-grid-2,#mh-nb-page .mh-grid-3{grid-template-columns:1fr}}
+</style>
+
+<div id="mh-nb-page" dir="rtl" lang="ar">
+  <div class="mh-lang-bar">
+    <div class="mh-brand-mini"><span class="mh-brand-dot"></span><span>MOUSSAHAMDI Notebook • v1.3.0 Gold</span></div>
+    <div class="mh-lang-tabs" role="group" aria-label="Language Selector">
+      <button type="button" class="mh-lang-btn is-active" data-set-lang="ar" aria-pressed="true">العربية</button>
+      <button type="button" class="mh-lang-btn" data-set-lang="en" aria-pressed="false">English</button>
+      <button type="button" class="mh-lang-btn" data-set-lang="fr" aria-pressed="false">Français</button>
+      <button type="button" class="mh-lang-btn" data-set-lang="es" aria-pressed="false">Español</button>
+      <button type="button" class="mh-lang-btn" data-set-lang="de" aria-pressed="false">Deutsch</button>
+      <button type="button" class="mh-lang-btn" data-set-lang="it" aria-pressed="false">Italiano</button>
+    </div>
+  </div>
+
+  <!-- ==================== العربية (AR) ==================== -->
+  <article class="mh-panel is-active" data-lang="ar" dir="rtl" lang="ar">
+    <header class="mh-hero">
+      <div class="mh-badges">
+        <span class="mh-badge mh-badge-gold"><bdi dir="ltr">1.3.0 Gold</bdi></span>
+        <span class="mh-badge mh-badge-free">مجاني بالكامل</span>
+        <span class="mh-badge"><bdi dir="ltr">Windows • Linux • macOS</bdi></span>
+        <span class="mh-badge">محلي 100% — <bdi dir="ltr">SQLite</bdi></span>
+      </div>
+      <h1 class="mh-title">تطبيق MOUSSAHAMDI Notebook — دفتر ملاحظات ومعرفة بأسلوب المنتديات</h1>
+      <p class="mh-lead">تطبيق سطح مكتب مجاني ومستقل يعمل بالكامل على جهازك دون اشتراكات أو سحابة إجبارية. يجمع بين تنظيم المنتديات الكلاسيكي (تصنيفات، أقسام، مواضيع مثبّتة، وتعليقات) وبين 13 نوعًا متخصصًا من الملاحظات ومحرك قاعدة بيانات سريع يتعامل بسلاسة مع مئات الآلاف وملايين السجلات.</p>
+      <div class="mh-actions">
+        <a class="mh-btn mh-btn-primary" href="https://github.com/moussahamdi/moussahamdi-notebook/releases" target="_blank" rel="noopener noreferrer">⬇ تحميل الإصدار 1.3.0 Gold</a>
+        <a class="mh-btn mh-btn-ghost" href="https://github.com/moussahamdi/moussahamdi-notebook" target="_blank" rel="noopener noreferrer">الكود المصدري على GitHub</a>
+      </div>
+      <div class="mh-stats">
+        <div class="mh-stat"><span class="mh-stat-num">13</span><span class="mh-stat-lbl">نوعًا متخصصًا للملاحظات</span></div>
+        <div class="mh-stat"><span class="mh-stat-num">6</span><span class="mh-stat-lbl">لغات بدعم RTL كامل</span></div>
+        <div class="mh-stat"><span class="mh-stat-num">12</span><span class="mh-stat-lbl">سمة لونية (داكن/فاتح)</span></div>
+        <div class="mh-stat"><span class="mh-stat-num"><bdi dir="ltr">&lt; 0.6s</bdi></span><span class="mh-stat-lbl">على قواعد بيانات ضخمة</span></div>
+      </div>
+    </header>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">لماذا صمّمت MOUSSAHAMDI Notebook؟</h2>
+      <p class="mh-sec-intro">أغلب تطبيقات الملاحظات اليوم إما تفرض عليك تخزين بياناتك على خوادم خارجية، أو تتحول مع الوقت إلى فوضى من الملفات النصية غير المنظمة. صممت هذا البرنامج ليكون بديلًا عمليًا، سريعًا، وواضحًا: كل بياناتك محفوظة محليًا في قاعدة بيانات <bdi dir="ltr">SQLite</bdi> واحدة على جهازك، ومرتبة بنظام المنتديات المألوف (تصنيفات رئيسية تضم أقسامًا، وبداخل كل قسم ملاحظات مثبّتة وعادية وصفحة كاملة للتفاصيل والتعليقات والصور).</p>
+    </section>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">13 نوعًا متخصصًا من الملاحظات في مكان واحد</h2>
+      <p class="mh-sec-intro">بالإضافة إلى الملاحظات النصية السريعة، يقدّم الإصدار الذهبي <bdi dir="ltr">1.3.0 Gold</bdi> قوالب هيكلية عملية تغطي العمل اليومي والهندسي والبحثي والشخصي:</p>
+      <div class="mh-grid-2">
+        <div class="mh-card"><h3>📝 الملاحظة البسيطة</h3><p>ملاحظات سريعة ومرنة مع الوسوم، التثبيت أعلى القسم، التعليقات، وإرفاق الصور.</p></div>
+        <div class="mh-card"><h3>📇 جهات الاتصال</h3><p>بطاقات متكاملة تضم أرقام هواتف متعددة، بريدًا إلكترونيًا، عناوين، مواقع ويب، وإحداثيات.</p></div>
+        <div class="mh-card"><h3>🗺️ المواقع والخرائط التفاعلية</h3><p>تحديد نقاط، مسارات، أو مضلعات على الخريطة مع حساب المساحة تلقائيًا.</p></div>
+        <div class="mh-card"><h3>🔗 الروابط المرجعية</h3><p>حفظ وتصنيف مواقع الويب والمصادر المهمة مع وصف ووسوم منظمة.</p></div>
+        <div class="mh-card"><h3>❝ الاقتباسات والمراجع</h3><p>توثيق النصوص المقتبسة، المؤلف، المصدر، ورقم الصفحة للرجوع السريع.</p></div>
+        <div class="mh-card"><h3>🧪 الإجراءات والخطوات</h3><p>قوائم مكونات أو متطلبات وخطوات مرتبة بالمدد الزمنية لكل خطوة.</p></div>
+        <div class="mh-card"><h3>📅 المواعيد والتقويم (6 طرق عرض)</h3><p>تقويم مدمج بعروض اليوم، الأسبوع، الأسبوعين، الشهر وغيرها مع ربط كل موعد بملاحظته.</p></div>
+        <div class="mh-card"><h3>⚡ العدادات</h3><p>تسجيل القراءات الدورية (كهرباء، ماء، غاز، وقود) وحساب الاستهلاك والتكلفة تلقائيًا.</p></div>
+        <div class="mh-card"><h3>🏷️ المنتجات وتاريخ الأسعار</h3><p>تتبع المواصفات وتغير الأسعار عبر الزمن مع حساب نسبة الارتفاع أو الانخفاض.</p></div>
+        <div class="mh-card"><h3>⚖️ المقارنات متعددة العملات</h3><p>مقارنة عدة خيارات وعروض بعملات مختلفة وتحديد الأرخص والموصى به.</p></div>
+        <div class="mh-card"><h3>🌦️ البيئة والطقس والمياه والتربة</h3><p>جلب بيانات الطقس عبر <bdi dir="ltr">Open-Meteo</bdi> وتقييم جودة مياه الري وتحاليل التربة.</p></div>
+        <div class="mh-card"><h3>🧬 التجارب الحيوية والقوالب</h3><p>قوالب قياس قابلة للحفظ مع حساب الإحصاءات التلقائية (العدد، المتوسط، الأدنى، الأعلى).</p></div>
+        <div class="mh-card"><h3>📐 الكروكي الهندسي <bdi dir="ltr">2D / 3D</bdi></h3><p>لوحة رسم ثنائية الأبعاد بمقياس رسم مع حساب المساحة والحجم للأشكال الهندسية.</p></div>
+      </div>
+    </section>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">أدوات مدمجة وإتقان كامل للغة العربية</h2>
+      <ul class="mh-list">
+        <li><strong>لوحة الأوامر السريعة (<bdi dir="ltr">Ctrl+K</bdi>):</strong> تنقل فوري بين الأقسام والملاحظات والأدوات من لوحة المفاتيح.</li>
+        <li><strong>محرك العملات ومحول الوحدات:</strong> تحويل الأسعار وفق عملة مرجعية (<bdi dir="ltr">USD</bdi>) مع تحديث عبر الإنترنت، ومحول شامل للزمن والكتلة والحجم والمساحة والطول والحرارة.</li>
+        <li><strong>بحث نصي وبحث صور بنمط <bdi dir="ltr">Google Images</bdi>:</strong> استعراض الصور المرفقة مع وصفها المختصر والوصول المباشر للملاحظة المرتبطة بها.</li>
+        <li><strong>دعم حقيقي للغة العربية (<bdi dir="ltr">RTL</bdi>):</strong> قلب اتجاه التطبيق بالكامل، ضبط الأسهم والتقويم، عزل الأرقام والعملات والتواريخ داخل النص العربي، ومنع تقطع الحروف.</li>
+        <li><strong>تصدير مفتوح وموثوق:</strong> تصدير بياناتك بالتدفق إلى <bdi dir="ltr">JSON</bdi> أو <bdi dir="ltr">CSV</bdi> بذاكرة ثابتة دون تقييد.</li>
+      </ul>
+    </section>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">أداء فائق حتى على مئات الآلاف والملايين من الملاحظات</h2>
+      <p class="mh-sec-intro">يعتمد الإصدار <bdi dir="ltr">1.3.0 Gold</bdi> على وضع <bdi dir="ltr">SQLite WAL</bdi> مع <strong>31 فهرسًا تلقائيًا</strong> وترقيم وتصفية وعدّ داخل SQL مباشرة. نتائج الاختبار الفعلي على قاعدة بيانات تضم <strong>200,000 ملاحظة</strong>:</p>
+      <div class="mh-table-wrap">
+        <table class="mh-table">
+          <thead><tr><th>العملية</th><th>قبل التحسين</th><th>في 1.3.0 Gold</th></tr></thead>
+          <tbody>
+            <tr><td>فتح النافذة الرئيسية</td><td><bdi dir="ltr">35.7 s</bdi></td><td class="mh-fast"><bdi dir="ltr">0.4 s</bdi></td></tr>
+            <tr><td>تحميل الصفحة الرئيسية</td><td><bdi dir="ltr">74.0 s</bdi></td><td class="mh-fast"><bdi dir="ltr">0.6 s</bdi></td></tr>
+            <tr><td>فتح صفحة قسم</td><td><bdi dir="ltr">42.3 s</bdi></td><td class="mh-fast"><bdi dir="ltr">0.2 s</bdi></td></tr>
+            <tr><td>فتح ملاحظة كاملة</td><td><bdi dir="ltr">3.9 s</bdi></td><td class="mh-fast"><bdi dir="ltr">&lt; 0.01 s</bdi></td></tr>
+            <tr><td>الإحصاءات الشاملة</td><td><bdi dir="ltr">21.0 s</bdi></td><td class="mh-fast"><bdi dir="ltr">0.02 s</bdi></td></tr>
+            <tr><td>عرض شهر في التقويم</td><td><bdi dir="ltr">15.1 s</bdi></td><td class="mh-fast"><bdi dir="ltr">0.01 s</bdi></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">التحميل الرسمي والتشغيل</h2>
+      <p class="mh-sec-intro">الحزم الجاهزة تُبنى آليًا لجميع الأنظمة وتُرفق بملف التحقق الأمني <bdi dir="ltr">SHA256SUMS.txt</bdi> على صفحة الإصدارات:</p>
+      <div class="mh-grid-3">
+        <div class="mh-card"><h3>Windows (x64)</h3><p>معالج التثبيت الرسمي (<bdi dir="ltr">.exe</bdi>) ونسخة محمولة (<bdi dir="ltr">.zip</bdi>) تعمل مباشرة دون تثبيت.</p></div>
+        <div class="mh-card"><h3>Linux (x86_64)</h3><p>حزمة <bdi dir="ltr">.AppImage</bdi> الشاملة، وحزم <bdi dir="ltr">.deb</bdi> و<bdi dir="ltr">.rpm</bdi> ونسخة <bdi dir="ltr">.tar.gz</bdi> المحمولة.</p></div>
+        <div class="mh-card"><h3>macOS</h3><p>حزم <bdi dir="ltr">.dmg</bdi> منفصلة لمعالجات <bdi dir="ltr">Apple Silicon (arm64)</bdi> و<bdi dir="ltr">Intel (x86_64)</bdi>.</p></div>
+      </div>
+      <div class="mh-note-box">يمكنك تجربة البرنامج ببيانات تجريبية مؤقتة تشمل جميع الأنواع الـ 13 دون لمس بياناتك الحقيقية عبر تشغيل الأمر التالي من الكود المصدري:</div>
+      <code class="mh-code">git clone https://github.com/moussahamdi/moussahamdi-notebook.git
+cd moussahamdi-notebook
+pip install -r requirements.txt
+python main.py --demo</code>
+    </section>
+
+    <footer class="mh-footer">
+      <span>رخصة مجانية للاستخدام الشخصي والتجاري • © موسى حمدي</span>
+      <div class="mh-footer-links">
+        <a href="https://www.moussahamdi.com">www.moussahamdi.com</a>
+        <a href="https://github.com/moussahamdi/moussahamdi-notebook/releases" target="_blank" rel="noopener noreferrer">الإصدارات والتحميل</a>
+        <a href="https://github.com/moussahamdi/moussahamdi-notebook/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">سجل التغييرات</a>
+      </div>
+    </footer>
+  </article>
+
+  <!-- ==================== ENGLISH (EN) ==================== -->
+  <article class="mh-panel" data-lang="en" dir="ltr" lang="en">
+    <header class="mh-hero">
+      <div class="mh-badges">
+        <span class="mh-badge mh-badge-gold">1.3.0 Gold</span>
+        <span class="mh-badge mh-badge-free">100% Freeware</span>
+        <span class="mh-badge">Windows • Linux • macOS</span>
+        <span class="mh-badge">Offline-First SQLite</span>
+      </div>
+      <h1 class="mh-title">MOUSSAHAMDI Notebook — A Forum-Style Desktop Knowledge App</h1>
+      <p class="mh-lead">A free, standalone desktop application that keeps all your notes on your own machine—no accounts, no subscriptions, and no cloud lock-in. It pairs a classic forum hierarchy (categories, sections, pinned topics, and comments) with 13 specialized note types and an indexed SQLite engine built for hundreds of thousands of entries.</p>
+      <div class="mh-actions">
+        <a class="mh-btn mh-btn-primary" href="https://github.com/moussahamdi/moussahamdi-notebook/releases" target="_blank" rel="noopener noreferrer">⬇ Download 1.3.0 Gold</a>
+        <a class="mh-btn mh-btn-ghost" href="https://github.com/moussahamdi/moussahamdi-notebook" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+      </div>
+      <div class="mh-stats">
+        <div class="mh-stat"><span class="mh-stat-num">13</span><span class="mh-stat-lbl">Specialized Note Types</span></div>
+        <div class="mh-stat"><span class="mh-stat-num">6</span><span class="mh-stat-lbl">Languages (Full RTL/LTR)</span></div>
+        <div class="mh-stat"><span class="mh-stat-num">12</span><span class="mh-stat-lbl">WCAG Dark &amp; Light Themes</span></div>
+        <div class="mh-stat"><span class="mh-stat-num">&lt; 0.6s</span><span class="mh-stat-lbl">On Massive Databases</span></div>
+      </div>
+    </header>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">Why MOUSSAHAMDI Notebook?</h2>
+      <p class="mh-sec-intro">Most modern note apps either force your private knowledge onto third-party servers or turn into an unstructured pile of plain files. MOUSSAHAMDI Notebook was built to stay simple, fast, and self-contained: everything lives in a single local SQLite database, neatly organized like a personal forum with categories, sections, pinned notes, comments, and attached images.</p>
+    </section>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">13 Specialized Note Types in One Workspace</h2>
+      <p class="mh-sec-intro">Beyond quick text notes, version 1.3.0 Gold includes structured templates for daily productivity, research, finance, field work, and engineering:</p>
+      <div class="mh-grid-2">
+        <div class="mh-card"><h3>📝 Simple Notes</h3><p>Fast everyday notes with tags, section pinning, threaded comments, and image attachments.</p></div>
+        <div class="mh-card"><h3>📇 Contacts</h3><p>Rich contact cards with multiple phone numbers, emails, addresses, websites, and coordinates.</p></div>
+        <div class="mh-card"><h3>🗺️ Locations &amp; Interactive Maps</h3><p>Plot points, routes, or polygons on a map with automatic area calculation.</p></div>
+        <div class="mh-card"><h3>🔗 Web Bookmarks</h3><p>Organize reference links and online resources with structured descriptions and tags.</p></div>
+        <div class="mh-card"><h3>❝ Citations &amp; Quotes</h3><p>Record quotes, authors, sources, and page references for clean research workflows.</p></div>
+        <div class="mh-card"><h3>🧪 Procedures &amp; Steps</h3><p>Track ingredients or materials alongside ordered, timed step-by-step instructions.</p></div>
+        <div class="mh-card"><h3>📅 Appointments &amp; 6-View Calendar</h3><p>Built-in calendar (day, week, two-week, month, and more) with each event linked to its note.</p></div>
+        <div class="mh-card"><h3>⚡ Meters</h3><p>Log periodic readings (electricity, water, gas, fuel) with automatic consumption and cost tracking.</p></div>
+        <div class="mh-card"><h3>🏷️ Products &amp; Price History</h3><p>Store specs and monitor price changes over time with automatic percentage deltas.</p></div>
+        <div class="mh-card"><h3>⚖️ Multi-Currency Comparisons</h3><p>Compare competing offers across currencies and highlight the cheapest or recommended option.</p></div>
+        <div class="mh-card"><h3>🌦️ Environment (Weather, Water &amp; Soil)</h3><p>Fetch weather via Open-Meteo, assess irrigation water quality, and log soil analyses.</p></div>
+        <div class="mh-card"><h3>🧬 Bio Experiments &amp; Templates</h3><p>Reusable measurement templates with automatic statistics (count, mean, min, max).</p></div>
+        <div class="mh-card"><h3>📐 2D / 3D Engineering Sketches</h3><p>Scaled 2D drawing canvas paired with area and volume calculations for 3D shapes.</p></div>
+      </div>
+    </section>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">Built-in Utilities &amp; True Multilingual Design</h2>
+      <ul class="mh-list">
+        <li><strong>Command Palette (Ctrl+K):</strong> Jump instantly to any section, note, or built-in utility from the keyboard.</li>
+        <li><strong>Currency &amp; Unit Converters:</strong> USD-referenced exchange rates with online updates, plus a universal converter for time, mass, volume, area, length, and temperature.</li>
+        <li><strong>Text &amp; Image Search:</strong> Classic reverse-chronological text search alongside a Google-Images-style gallery search with 5-word captions.</li>
+        <li><strong>Native RTL &amp; Multilingual Support:</strong> Full support for Arabic (RTL), English, French, Spanish, German, and Italian with proper bidirectional isolation.</li>
+        <li><strong>Streaming Export:</strong> Export your database cleanly to JSON or CSV with constant memory usage.</li>
+      </ul>
+    </section>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">Engineered for Speed at Scale</h2>
+      <p class="mh-sec-intro">Version 1.3.0 Gold runs SQLite in WAL mode with <strong>31 automatic indexes</strong> and SQL-level pagination, filtering, and aggregation. Real benchmark results on a <strong>200,000-note</strong> database:</p>
+      <div class="mh-table-wrap">
+        <table class="mh-table">
+          <thead><tr><th>Operation</th><th>Before</th><th>1.3.0 Gold</th></tr></thead>
+          <tbody>
+            <tr><td>Window Launch</td><td>35.7 s</td><td class="mh-fast">0.4 s</td></tr>
+            <tr><td>Home Page Render</td><td>74.0 s</td><td class="mh-fast">0.6 s</td></tr>
+            <tr><td>Open Section</td><td>42.3 s</td><td class="mh-fast">0.2 s</td></tr>
+            <tr><td>Open Single Note</td><td>3.9 s</td><td class="mh-fast">&lt; 0.01 s</td></tr>
+            <tr><td>Global Statistics</td><td>21.0 s</td><td class="mh-fast">0.02 s</td></tr>
+            <tr><td>Calendar Month View</td><td>15.1 s</td><td class="mh-fast">0.01 s</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">Official Downloads &amp; Quick Start</h2>
+      <p class="mh-sec-intro">Prebuilt installers are published automatically for all desktop platforms along with <code>SHA256SUMS.txt</code> verification hashes:</p>
+      <div class="mh-grid-3">
+        <div class="mh-card"><h3>Windows (x64)</h3><p>Official Setup Wizard (<code>.exe</code>) and standalone Portable package (<code>.zip</code>).</p></div>
+        <div class="mh-card"><h3>Linux (x86_64)</h3><p>Universal <code>.AppImage</code>, native <code>.deb</code> &amp; <code>.rpm</code> packages, and portable <code>.tar.gz</code>.</p></div>
+        <div class="mh-card"><h3>macOS</h3><p>Dedicated <code>.dmg</code> bundles for Apple Silicon (<code>arm64</code>) and Intel (<code>x86_64</code>).</p></div>
+      </div>
+      <div class="mh-note-box">Want to test all 13 note types safely with temporary sample data? Run from source using demo mode:</div>
+      <code class="mh-code">git clone https://github.com/moussahamdi/moussahamdi-notebook.git
+cd moussahamdi-notebook
+pip install -r requirements.txt
+python main.py --demo</code>
+    </section>
+
+    <footer class="mh-footer">
+      <span>Free for personal &amp; commercial use • © Moussa Hamdi</span>
+      <div class="mh-footer-links">
+        <a href="https://www.moussahamdi.com">www.moussahamdi.com</a>
+        <a href="https://github.com/moussahamdi/moussahamdi-notebook/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/moussahamdi/moussahamdi-notebook/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Changelog</a>
+      </div>
+    </footer>
+  </article>
+
+  <!-- ==================== FRANÇAIS (FR) ==================== -->
+  <article class="mh-panel" data-lang="fr" dir="ltr" lang="fr">
+    <header class="mh-hero">
+      <div class="mh-badges">
+        <span class="mh-badge mh-badge-gold">1.3.0 Gold</span>
+        <span class="mh-badge mh-badge-free">100 % Gratuit</span>
+        <span class="mh-badge">Windows • Linux • macOS</span>
+        <span class="mh-badge">Local SQLite</span>
+      </div>
+      <h1 class="mh-title">MOUSSAHAMDI Notebook — Carnet de notes de bureau au format forum</h1>
+      <p class="mh-lead">Une application de bureau gratuite, autonome et hors ligne pour organiser vos notes et connaissances directement sur votre ordinateur. Elle associe une structure de forum claire (catégories, sections, sujets épinglés et commentaires) à 13 types de notes spécialisés et un moteur SQLite indexé conçu pour des centaines de milliers d’entrées.</p>
+      <div class="mh-actions">
+        <a class="mh-btn mh-btn-primary" href="https://github.com/moussahamdi/moussahamdi-notebook/releases" target="_blank" rel="noopener noreferrer">⬇ Télécharger 1.3.0 Gold</a>
+        <a class="mh-btn mh-btn-ghost" href="https://github.com/moussahamdi/moussahamdi-notebook" target="_blank" rel="noopener noreferrer">Code source sur GitHub</a>
+      </div>
+      <div class="mh-stats">
+        <div class="mh-stat"><span class="mh-stat-num">13</span><span class="mh-stat-lbl">Types de notes spécialisés</span></div>
+        <div class="mh-stat"><span class="mh-stat-num">6</span><span class="mh-stat-lbl">Langues (RTL &amp; LTR)</span></div>
+        <div class="mh-stat"><span class="mh-stat-num">12</span><span class="mh-stat-lbl">Thèmes sombres &amp; clairs</span></div>
+        <div class="mh-stat"><span class="mh-stat-num">&lt; 0,6 s</span><span class="mh-stat-lbl">Sur bases volumineuses</span></div>
+      </div>
+    </header>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">Pourquoi MOUSSAHAMDI Notebook ?</h2>
+      <p class="mh-sec-intro">La plupart des outils de prise de notes imposent le cloud ou finissent en dossiers désordonnés. MOUSSAHAMDI Notebook reste sobre, rapide et indépendant : toutes vos données sont stockées localement dans une unique base SQLite et organisées comme un forum personnel avec catégories, sections, notes épinglées, commentaires et images.</p>
+    </section>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">13 types de notes spécialisés réunis dans un seul outil</h2>
+      <p class="mh-sec-intro">Au-delà des notes textuelles classiques, la version 1.3.0 Gold intègre des modèles structurés pour le quotidien, la recherche, le suivi technique et l’ingénierie :</p>
+      <div class="mh-grid-2">
+        <div class="mh-card"><h3>📝 Notes simples</h3><p>Prise de notes rapide avec étiquettes, épinglage, commentaires et pièces jointes image.</p></div>
+        <div class="mh-card"><h3>📇 Contacts</h3><p>Fiches détaillées avec numéros multiples, e-mails, adresses, sites web et coordonnées GPS.</p></div>
+        <div class="mh-card"><h3>🗺️ Lieux et cartes interactives</h3><p>Points, itinéraires et polygones sur carte avec calcul automatique de la surface.</p></div>
+        <div class="mh-card"><h3>🔗 Favoris web</h3><p>Classement de liens et ressources en ligne avec descriptions et balises.</p></div>
+        <div class="mh-card"><h3>❝ Citations et références</h3><p>Archivage précis d’extraits, d’auteurs, d’ouvrages et de numéros de page.</p></div>
+        <div class="mh-card"><h3>🧪 Procédures et étapes</h3><p>Listes d’ingrédients ou de matériel avec étapes ordonnées et durées dédiées.</p></div>
+        <div class="mh-card"><h3>📅 Rendez-vous et calendrier (6 vues)</h3><p>Calendrier intégré (jour, semaine, deux semaines, mois…) relié directement aux notes.</p></div>
+        <div class="mh-card"><h3>⚡ Compteurs</h3><p>Relevés périodiques (électricité, eau, gaz, carburant) avec calcul de consommation et de coût.</p></div>
+        <div class="mh-card"><h3>🏷️ Produits et historique des prix</h3><p>Suivi des caractéristiques et de l’évolution des tarifs avec variation en pourcentage.</p></div>
+        <div class="mh-card"><h3>⚖️ Comparaisons multidevises</h3><p>Comparaison d’offres dans différentes devises avec mise en avant du meilleur choix.</p></div>
+        <div class="mh-card"><h3>🌦️ Environnement (météo, eau, sol)</h3><p>Données météo via Open-Meteo, évaluation de l’eau d’irrigation et analyses de sol.</p></div>
+        <div class="mh-card"><h3>🧬 Expériences biologiques</h3><p>Modèles de mesure réutilisables avec statistiques automatiques (nombre, moyenne, min, max).</p></div>
+        <div class="mh-card"><h3>📐 Croquis d’ingénierie 2D / 3D</h3><p>Zone de dessin 2D à l’échelle avec calcul de surfaces et de volumes 3D.</p></div>
+      </div>
+    </section>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">Outils intégrés et interface multilingue</h2>
+      <ul class="mh-list">
+        <li><strong>Palette de commandes (Ctrl+K) :</strong> navigation instantanée au clavier vers chaque section, note ou outil.</li>
+        <li><strong>Convertisseurs de devises et d’unités :</strong> taux de change basés sur l’USD avec mise à jour en ligne, et convertisseur complet (temps, masse, volume, surface, longueur, température).</li>
+        <li><strong>Recherche texte et recherche d’images :</strong> recherche chronologique classique et galerie d’images inspirée de Google Images avec légendes courtes.</li>
+        <li><strong>6 langues et support RTL complet :</strong> arabe (RTL), anglais, français, espagnol, allemand et italien, avec 12 thèmes conformes WCAG.</li>
+        <li><strong>Exportation en flux continu :</strong> export propre vers JSON ou CSV à empreinte mémoire constante.</li>
+      </ul>
+    </section>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">Des performances constantes à grande échelle</h2>
+      <p class="mh-sec-intro">La version 1.3.0 Gold active SQLite en mode WAL avec <strong>31 index automatiques</strong> et réalise le filtrage et la pagination directement en SQL. Mesures réelles sur <strong>200 000 notes</strong> :</p>
+      <div class="mh-table-wrap">
+        <table class="mh-table">
+          <thead><tr><th>Opération</th><th>Avant</th><th>1.3.0 Gold</th></tr></thead>
+          <tbody>
+            <tr><td>Ouverture de la fenêtre</td><td>35,7 s</td><td class="mh-fast">0,4 s</td></tr>
+            <tr><td>Affichage de l’accueil</td><td>74,0 s</td><td class="mh-fast">0,6 s</td></tr>
+            <tr><td>Ouverture d’une section</td><td>42,3 s</td><td class="mh-fast">0,2 s</td></tr>
+            <tr><td>Ouverture d’une note</td><td>3,9 s</td><td class="mh-fast">&lt; 0,01 s</td></tr>
+            <tr><td>Statistiques globales</td><td>21,0 s</td><td class="mh-fast">0,02 s</td></tr>
+            <tr><td>Vue mensuelle du calendrier</td><td>15,1 s</td><td class="mh-fast">0,01 s</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">Téléchargements officiels et essai rapide</h2>
+      <p class="mh-sec-intro">Les paquets sont compilés automatiquement pour chaque système avec fichier de contrôle <code>SHA256SUMS.txt</code> :</p>
+      <div class="mh-grid-3">
+        <div class="mh-card"><h3>Windows (x64)</h3><p>Installateur officiel (<code>.exe</code>) et version portable (<code>.zip</code>).</p></div>
+        <div class="mh-card"><h3>Linux (x86_64)</h3><p><code>.AppImage</code> universel, paquets <code>.deb</code> / <code>.rpm</code> et archive portable <code>.tar.gz</code>.</p></div>
+        <div class="mh-card"><h3>macOS</h3><p>Images <code>.dmg</code> dédiées pour Apple Silicon (<code>arm64</code>) et Intel (<code>x86_64</code>).</p></div>
+      </div>
+      <div class="mh-note-box">Pour découvrir les 13 types de notes avec des données temporaires sans toucher à vos fichiers :</div>
+      <code class="mh-code">git clone https://github.com/moussahamdi/moussahamdi-notebook.git
+cd moussahamdi-notebook
+pip install -r requirements.txt
+python main.py --demo</code>
+    </section>
+
+    <footer class="mh-footer">
+      <span>Gratuit pour un usage personnel et commercial • © Moussa Hamdi</span>
+      <div class="mh-footer-links">
+        <a href="https://www.moussahamdi.com">www.moussahamdi.com</a>
+        <a href="https://github.com/moussahamdi/moussahamdi-notebook/releases" target="_blank" rel="noopener noreferrer">Téléchargements</a>
+        <a href="https://github.com/moussahamdi/moussahamdi-notebook/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Journal des versions</a>
+      </div>
+    </footer>
+  </article>
+
+  <!-- ==================== ESPAÑOL (ES) ==================== -->
+  <article class="mh-panel" data-lang="es" dir="ltr" lang="es">
+    <header class="mh-hero">
+      <div class="mh-badges">
+        <span class="mh-badge mh-badge-gold">1.3.0 Gold</span>
+        <span class="mh-badge mh-badge-free">100 % Gratuito</span>
+        <span class="mh-badge">Windows • Linux • macOS</span>
+        <span class="mh-badge">Local SQLite</span>
+      </div>
+      <h1 class="mh-title">MOUSSAHAMDI Notebook — Cuaderno de escritorio al estilo foro</h1>
+      <p class="mh-lead">Una aplicación de escritorio gratuita e independiente que guarda todo tu conocimiento de forma local, sin cuentas ni suscripciones. Combina la claridad de un foro clásico (categorías, secciones, notas fijadas y comentarios) con 13 tipos especializados de notas y un motor SQLite indexado preparado para cientos de miles de registros.</p>
+      <div class="mh-actions">
+        <a class="mh-btn mh-btn-primary" href="https://github.com/moussahamdi/moussahamdi-notebook/releases" target="_blank" rel="noopener noreferrer">⬇ Descargar 1.3.0 Gold</a>
+        <a class="mh-btn mh-btn-ghost" href="https://github.com/moussahamdi/moussahamdi-notebook" target="_blank" rel="noopener noreferrer">Ver en GitHub</a>
+      </div>
+      <div class="mh-stats">
+        <div class="mh-stat"><span class="mh-stat-num">13</span><span class="mh-stat-lbl">Tipos de notas especializados</span></div>
+        <div class="mh-stat"><span class="mh-stat-num">6</span><span class="mh-stat-lbl">Idiomas (RTL y LTR)</span></div>
+        <div class="mh-stat"><span class="mh-stat-num">12</span><span class="mh-stat-lbl">Temas oscuros y claros</span></div>
+        <div class="mh-stat"><span class="mh-stat-num">&lt; 0,6 s</span><span class="mh-stat-lbl">En bases de datos masivas</span></div>
+      </div>
+    </header>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">¿Por qué MOUSSAHAMDI Notebook?</h2>
+      <p class="mh-sec-intro">Muchas aplicaciones de notas dependen de la nube o acaban convertidas en carpetas caóticas. MOUSSAHAMDI Notebook apuesta por la sencillez, la privacidad y la velocidad: toda tu información reside en una sola base de datos SQLite en tu equipo, organizada en categorías, secciones, notas fijadas, comentarios e imágenes adjuntas.</p>
+    </section>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">13 tipos de notas especializados en un solo lugar</h2>
+      <p class="mh-sec-intro">Además de notas de texto rápidas, la versión 1.3.0 Gold ofrece formatos estructurados para organización diaria, investigación, precios, campo e ingeniería:</p>
+      <div class="mh-grid-2">
+        <div class="mh-card"><h3>📝 Notas simples</h3><p>Apuntes ágiles con etiquetas, fijado en la sección, comentarios e imágenes adjuntas.</p></div>
+        <div class="mh-card"><h3>📇 Contactos</h3><p>Fichas completas con múltiples teléfonos, correo, direcciones, sitios web y coordenadas.</p></div>
+        <div class="mh-card"><h3>🗺️ Ubicaciones y mapas interactivos</h3><p>Dibuja puntos, rutas o polígonos en el mapa con cálculo automático de superficie.</p></div>
+        <div class="mh-card"><h3>🔗 Marcadores web</h3><p>Guarda enlaces y fuentes de referencia con descripción clara y etiquetas.</p></div>
+        <div class="mh-card"><h3>❝ Citas y referencias</h3><p>Registra citas textuales, autor, fuente y página para consultas rápidas.</p></div>
+        <div class="mh-card"><h3>🧪 Procedimientos y pasos</h3><p>Listas de materiales o ingredientes junto a pasos ordenados con duración estimada.</p></div>
+        <div class="mh-card"><h3>📅 Citas y calendario (6 vistas)</h3><p>Calendario integrado (día, semana, dos semanas, mes y más) enlazado a cada nota.</p></div>
+        <div class="mh-card"><h3>⚡ Contadores y medidores</h3><p>Registra lecturas periódicas (luz, agua, gas, combustible) y calcula consumo y coste.</p></div>
+        <div class="mh-card"><h3>🏷️ Productos e historial de precios</h3><p>Controla especificaciones y cambios de precio con variación porcentual automática.</p></div>
+        <div class="mh-card"><h3>⚖️ Comparaciones multidivisa</h3><p>Compara opciones en distintas monedas destacando la más económica y recomendada.</p></div>
+        <div class="mh-card"><h3>🌦️ Entorno (clima, agua y suelo)</h3><p>Consulta el clima vía Open-Meteo, evalúa agua de riego y registra análisis de suelo.</p></div>
+        <div class="mh-card"><h3>🧬 Experimentos biológicos</h3><p>Plantillas reutilizables con estadísticas automáticas (cantidad, media, mínimo y máximo).</p></div>
+        <div class="mh-card"><h3>📐 Bocetos de ingeniería 2D / 3D</h3><p>Lienzo 2D a escala con cálculo de áreas y volúmenes para figuras tridimensionales.</p></div>
+      </div>
+    </section>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">Herramientas integradas y soporte multilingüe</h2>
+      <ul class="mh-list">
+        <li><strong>Paleta de comandos (Ctrl+K):</strong> salta al instante a cualquier sección, nota o herramienta desde el teclado.</li>
+        <li><strong>Conversor de divisas y unidades:</strong> tipos de cambio con referencia USD actualizables en línea y conversor de tiempo, masa, volumen, área, longitud y temperatura.</li>
+        <li><strong>Búsqueda de texto e imágenes:</strong> resultados cronológicos clásicos junto a una galería estilo Google Images con descripciones breves.</li>
+        <li><strong>6 idiomas y RTL nativo:</strong> árabe (RTL), inglés, francés, español, alemán e italiano, más 12 temas con contraste WCAG.</li>
+        <li><strong>Exportación en streaming:</strong> exporta tu información a JSON o CSV con uso constante de memoria.</li>
+      </ul>
+    </section>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">Rendimiento real a gran escala</h2>
+      <p class="mh-sec-intro">La versión 1.3.0 Gold utiliza SQLite en modo WAL con <strong>31 índices automáticos</strong> y paginación directa en SQL. Resultados medidos en una base de <strong>200.000 notas</strong>:</p>
+      <div class="mh-table-wrap">
+        <table class="mh-table">
+          <thead><tr><th>Operación</th><th>Antes</th><th>1.3.0 Gold</th></tr></thead>
+          <tbody>
+            <tr><td>Apertura de ventana</td><td>35,7 s</td><td class="mh-fast">0,4 s</td></tr>
+            <tr><td>Carga de inicio</td><td>74,0 s</td><td class="mh-fast">0,6 s</td></tr>
+            <tr><td>Abrir una sección</td><td>42,3 s</td><td class="mh-fast">0,2 s</td></tr>
+            <tr><td>Abrir una nota</td><td>3,9 s</td><td class="mh-fast">&lt; 0,01 s</td></tr>
+            <tr><td>Estadísticas globales</td><td>21,0 s</td><td class="mh-fast">0,02 s</td></tr>
+            <tr><td>Mes en el calendario</td><td>15,1 s</td><td class="mh-fast">0,01 s</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">Descargas oficiales e inicio rápido</h2>
+      <p class="mh-sec-intro">Los instaladores se compilan automáticamente para todos los sistemas e incluyen verificación <code>SHA256SUMS.txt</code>:</p>
+      <div class="mh-grid-3">
+        <div class="mh-card"><h3>Windows (x64)</h3><p>Instalador oficial (<code>.exe</code>) y versión portátil (<code>.zip</code>).</p></div>
+        <div class="mh-card"><h3>Linux (x86_64)</h3><p>Paquete universal <code>.AppImage</code>, <code>.deb</code>, <code>.rpm</code> y <code>.tar.gz</code> portátil.</p></div>
+        <div class="mh-card"><h3>macOS</h3><p>Paquetes <code>.dmg</code> para Apple Silicon (<code>arm64</code>) e Intel (<code>x86_64</code>).</p></div>
+      </div>
+      <div class="mh-note-box">Prueba los 13 tipos de notas con datos temporales de demostración sin alterar tus propios archivos:</div>
+      <code class="mh-code">git clone https://github.com/moussahamdi/moussahamdi-notebook.git
+cd moussahamdi-notebook
+pip install -r requirements.txt
+python main.py --demo</code>
+    </section>
+
+    <footer class="mh-footer">
+      <span>Gratis para uso personal y comercial • © Moussa Hamdi</span>
+      <div class="mh-footer-links">
+        <a href="https://www.moussahamdi.com">www.moussahamdi.com</a>
+        <a href="https://github.com/moussahamdi/moussahamdi-notebook/releases" target="_blank" rel="noopener noreferrer">Descargas</a>
+        <a href="https://github.com/moussahamdi/moussahamdi-notebook/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Historial de cambios</a>
+      </div>
+    </footer>
+  </article>
+
+  <!-- ==================== DEUTSCH (DE) ==================== -->
+  <article class="mh-panel" data-lang="de" dir="ltr" lang="de">
+    <header class="mh-hero">
+      <div class="mh-badges">
+        <span class="mh-badge mh-badge-gold">1.3.0 Gold</span>
+        <span class="mh-badge mh-badge-free">100 % Kostenlos</span>
+        <span class="mh-badge">Windows • Linux • macOS</span>
+        <span class="mh-badge">Lokal mit SQLite</span>
+      </div>
+      <h1 class="mh-title">MOUSSAHAMDI Notebook — Wissens- und Notizbuch im Foren-Stil</h1>
+      <p class="mh-lead">Eine kostenlose, eigenständige Desktop-Anwendung, die alle deine Daten lokal auf deinem Rechner speichert — ohne Konto, ohne Abo und ohne Cloud-Zwang. Sie verbindet die Übersicht klassischer Foren (Kategorien, Bereiche, angepinnte Themen und Kommentare) mit 13 spezialisierten Notiztypen und einer indexierten SQLite-Engine für Hunderttausende Einträge.</p>
+      <div class="mh-actions">
+        <a class="mh-btn mh-btn-primary" href="https://github.com/moussahamdi/moussahamdi-notebook/releases" target="_blank" rel="noopener noreferrer">⬇ 1.3.0 Gold herunterladen</a>
+        <a class="mh-btn mh-btn-ghost" href="https://github.com/moussahamdi/moussahamdi-notebook" target="_blank" rel="noopener noreferrer">Quellcode auf GitHub</a>
+      </div>
+      <div class="mh-stats">
+        <div class="mh-stat"><span class="mh-stat-num">13</span><span class="mh-stat-lbl">Spezialisierte Notiztypen</span></div>
+        <div class="mh-stat"><span class="mh-stat-num">6</span><span class="mh-stat-lbl">Sprachen (RTL &amp; LTR)</span></div>
+        <div class="mh-stat"><span class="mh-stat-num">12</span><span class="mh-stat-lbl">WCAG-Farbschemata</span></div>
+        <div class="mh-stat"><span class="mh-stat-num">&lt; 0,6 s</span><span class="mh-stat-lbl">Bei großen Datenbanken</span></div>
+      </div>
+    </header>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">Warum MOUSSAHAMDI Notebook?</h2>
+      <p class="mh-sec-intro">Viele Notiz-Apps zwingen private Daten in externe Clouds oder wachsen schnell zu unübersichtlichen Dateiablagen an. MOUSSAHAMDI Notebook bleibt bewusst klar, schnell und autark: Alles liegt in einer einzigen lokalen SQLite-Datenbank, gegliedert wie ein persönliches Forum mit Kategorien, Bereichen, angepinnten Notizen, Kommentaren und Bildern.</p>
+    </section>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">13 spezialisierte Notiztypen an einem Ort</h2>
+      <p class="mh-sec-intro">Neben schnellen Textnotizen bietet Version 1.3.0 Gold strukturierte Vorlagen für Alltag, Recherche, Preisvergleiche, Umweltmessungen und Technik:</p>
+      <div class="mh-grid-2">
+        <div class="mh-card"><h3>📝 Einfache Notizen</h3><p>Schnelle Notizen mit Schlagwörtern, Anpinnen im Bereich, Kommentaren und Bildanhängen.</p></div>
+        <div class="mh-card"><h3>📇 Kontakte</h3><p>Übersichtliche Kontaktkarten mit mehreren Telefonnummern, E-Mail, Adressen, Websites und Koordinaten.</p></div>
+        <div class="mh-card"><h3>🗺️ Standorte &amp; interaktive Karten</h3><p>Punkte, Routen und Polygone auf der Karte mit automatischer Flächenberechnung.</p></div>
+        <div class="mh-card"><h3>🔗 Web-Lesezeichen</h3><p>Strukturierte Sammlung wichtiger Links und Quellen mit Beschreibung und Tags.</p></div>
+        <div class="mh-card"><h3>❝ Zitate &amp; Quellenangaben</h3><p>Saubere Erfassung von Zitaten, Autoren, Quellen und Seitenzahlen.</p></div>
+        <div class="mh-card"><h3>🧪 Abläufe &amp; Arbeitsschritte</h3><p>Material- oder Zutatenlisten kombiniert mit geordneten, zeitlich erfassten Schritten.</p></div>
+        <div class="mh-card"><h3>📅 Termine &amp; Kalender (6 Ansichten)</h3><p>Integrierter Kalender (Tag, Woche, zwei Wochen, Monat u. a.) direkt mit Notizen verknüpft.</p></div>
+        <div class="mh-card"><h3>⚡ Zählerstände</h3><p>Regelmäßige Messwerte (Strom, Wasser, Gas, Kraftstoff) mit Verbrauchs- und Kostenberechnung.</p></div>
+        <div class="mh-card"><h3>🏷️ Produkte &amp; Preisverlauf</h3><p>Spezifikationen und Preisentwicklung im Blick inklusive prozentualer Veränderung.</p></div>
+        <div class="mh-card"><h3>⚖️ Mehrwährungs-Vergleiche</h3><p>Angebote über verschiedene Währungen hinweg vergleichen und den besten Preis erkennen.</p></div>
+        <div class="mh-card"><h3>🌦️ Umwelt (Wetter, Wasser &amp; Boden)</h3><p>Wetterdaten über Open-Meteo abrufen, Bewässerungswasser bewerten und Bodenanalysen pflegen.</p></div>
+        <div class="mh-card"><h3>🧬 Bio-Experimente &amp; Vorlagen</h3><p>Wiederverwendbare Messvorlagen mit automatischer Statistik (Anzahl, Mittelwert, Min, Max).</p></div>
+        <div class="mh-card"><h3>📐 2D-/3D-Technikskizzen</h3><p>Maßstabsgetreue 2D-Zeichenfläche mit Flächen- und Volumenberechnung für 3D-Körper.</p></div>
+      </div>
+    </section>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">Integrierte Werkzeuge &amp; echte Mehrsprachigkeit</h2>
+      <ul class="mh-list">
+        <li><strong>Befehlspalette (Strg+K):</strong> blitzschnelle Tastaturnavigation zu jedem Bereich, jeder Notiz und jedem Werkzeug.</li>
+        <li><strong>Währungs- &amp; Einheitenrechner:</strong> Wechselkurse auf USD-Basis mit Online-Update sowie Umrechner für Zeit, Masse, Volumen, Fläche, Länge und Temperatur.</li>
+        <li><strong>Text- &amp; Bildsuche:</strong> chronologische Textsuche plus Bildergalerie im Google-Images-Stil mit prägnanten Bildbeschreibungen.</li>
+        <li><strong>6 Sprachen &amp; natives RTL:</strong> Arabisch (RTL), Englisch, Französisch, Spanisch, Deutsch und Italienisch samt 12 kontrastsicheren Designs.</li>
+        <li><strong>Streaming-Export:</strong> zuverlässiger Export nach JSON oder CSV bei konstantem Speicherverbrauch.</li>
+      </ul>
+    </section>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">Schnell auch bei riesigen Datenmengen</h2>
+      <p class="mh-sec-intro">Version 1.3.0 Gold nutzt SQLite im WAL-Modus mit <strong>31 automatischen Indizes</strong> sowie Filterung und Seitenaufbau direkt in SQL. Gemessene Zeiten bei <strong>200.000 Notizen</strong>:</p>
+      <div class="mh-table-wrap">
+        <table class="mh-table">
+          <thead><tr><th>Vorgang</th><th>Vorher</th><th>1.3.0 Gold</th></tr></thead>
+          <tbody>
+            <tr><td>Fensterstart</td><td>35,7 s</td><td class="mh-fast">0,4 s</td></tr>
+            <tr><td>Startseite laden</td><td>74,0 s</td><td class="mh-fast">0,6 s</td></tr>
+            <tr><td>Bereich öffnen</td><td>42,3 s</td><td class="mh-fast">0,2 s</td></tr>
+            <tr><td>Einzelne Notiz öffnen</td><td>3,9 s</td><td class="mh-fast">&lt; 0,01 s</td></tr>
+            <tr><td>Gesamtstatistik</td><td>21,0 s</td><td class="mh-fast">0,02 s</td></tr>
+            <tr><td>Kalender-Monatsansicht</td><td>15,1 s</td><td class="mh-fast">0,01 s</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">Offizielle Downloads &amp; Schnellstart</h2>
+      <p class="mh-sec-intro">Alle Installationspakete werden automatisch erstellt und mit <code>SHA256SUMS.txt</code> bereitgestellt:</p>
+      <div class="mh-grid-3">
+        <div class="mh-card"><h3>Windows (x64)</h3><p>Offizieller Installer (<code>.exe</code>) und portable Version (<code>.zip</code>).</p></div>
+        <div class="mh-card"><h3>Linux (x86_64)</h3><p>Universelles <code>.AppImage</code>, native <code>.deb</code>- &amp; <code>.rpm</code>-Pakete sowie <code>.tar.gz</code>.</p></div>
+        <div class="mh-card"><h3>macOS</h3><p>Eigene <code>.dmg</code>-Pakete für Apple Silicon (<code>arm64</code>) und Intel (<code>x86_64</code>).</p></div>
+      </div>
+      <div class="mh-note-box">Alle 13 Notiztypen lassen sich gefahrlos im Demo-Modus mit temporären Beispieldaten testen:</div>
+      <code class="mh-code">git clone https://github.com/moussahamdi/moussahamdi-notebook.git
+cd moussahamdi-notebook
+pip install -r requirements.txt
+python main.py --demo</code>
+    </section>
+
+    <footer class="mh-footer">
+      <span>Kostenlos für private &amp; kommerzielle Nutzung • © Moussa Hamdi</span>
+      <div class="mh-footer-links">
+        <a href="https://www.moussahamdi.com">www.moussahamdi.com</a>
+        <a href="https://github.com/moussahamdi/moussahamdi-notebook/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/moussahamdi/moussahamdi-notebook/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Änderungsprotokoll</a>
+      </div>
+    </footer>
+  </article>
+
+  <!-- ==================== ITALIANO (IT) ==================== -->
+  <article class="mh-panel" data-lang="it" dir="ltr" lang="it">
+    <header class="mh-hero">
+      <div class="mh-badges">
+        <span class="mh-badge mh-badge-gold">1.3.0 Gold</span>
+        <span class="mh-badge mh-badge-free">100% Gratuito</span>
+        <span class="mh-badge">Windows • Linux • macOS</span>
+        <span class="mh-badge">Locale SQLite</span>
+      </div>
+      <h1 class="mh-title">MOUSSAHAMDI Notebook — Blocco note desktop in stile forum</h1>
+      <p class="mh-lead">Un’applicazione desktop gratuita e indipendente che custodisce tutte le tue note direttamente sul tuo computer, senza account né abbonamenti cloud. Unisce l’ordine di un forum classico (categorie, sezioni, note in evidenza e commenti) a 13 tipi di note specializzati e a un motore SQLite indicizzato progettato per centinaia di migliaia di voci.</p>
+      <div class="mh-actions">
+        <a class="mh-btn mh-btn-primary" href="https://github.com/moussahamdi/moussahamdi-notebook/releases" target="_blank" rel="noopener noreferrer">⬇ Scarica 1.3.0 Gold</a>
+        <a class="mh-btn mh-btn-ghost" href="https://github.com/moussahamdi/moussahamdi-notebook" target="_blank" rel="noopener noreferrer">Codice su GitHub</a>
+      </div>
+      <div class="mh-stats">
+        <div class="mh-stat"><span class="mh-stat-num">13</span><span class="mh-stat-lbl">Tipi di note specializzati</span></div>
+        <div class="mh-stat"><span class="mh-stat-num">6</span><span class="mh-stat-lbl">Lingue (RTL e LTR)</span></div>
+        <div class="mh-stat"><span class="mh-stat-num">12</span><span class="mh-stat-lbl">Temi scuri e chiari</span></div>
+        <div class="mh-stat"><span class="mh-stat-num">&lt; 0,6 s</span><span class="mh-stat-lbl">Su database enormi</span></div>
+      </div>
+    </header>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">Perché MOUSSAHAMDI Notebook?</h2>
+      <p class="mh-sec-intro">Molte app per gli appunti impongono server esterni o diventano presto cartelle disordinate. MOUSSAHAMDI Notebook è stato progettato per rimanere semplice, veloce e autonomo: tutti i dati risiedono in un unico database SQLite locale, organizzati come un forum personale con categorie, sezioni, note fissate, commenti e immagini.</p>
+    </section>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">13 tipi di note specializzati in un unico spazio</h2>
+      <p class="mh-sec-intro">Oltre alle note testuali rapide, la versione 1.3.0 Gold include modelli strutturati per lavoro quotidiano, studio, prezzi, ambiente e ingegneria:</p>
+      <div class="mh-grid-2">
+        <div class="mh-card"><h3>📝 Note semplici</h3><p>Appunti veloci con tag, fissaggio in alto, commenti e allegati immagine.</p></div>
+        <div class="mh-card"><h3>📇 Contatti</h3><p>Schede complete con più numeri di telefono, email, indirizzi, siti web e coordinate.</p></div>
+        <div class="mh-card"><h3>🗺️ Luoghi e mappe interattive</h3><p>Segna punti, percorsi o poligoni su mappa con calcolo automatico dell’area.</p></div>
+        <div class="mh-card"><h3>🔗 Segnalibri web</h3><p>Organizza link e fonti utili con descrizioni chiare e tag dedicati.</p></div>
+        <div class="mh-card"><h3>❝ Citazioni e riferimenti</h3><p>Archivia citazioni, autori, fonti e numeri di pagina per ricerche ordinate.</p></div>
+        <div class="mh-card"><h3>🧪 Procedure e passaggi</h3><p>Elenchi di materiali o ingredienti accompagnati da fasi ordinate con durata.</p></div>
+        <div class="mh-card"><h3>📅 Appuntamenti e calendario (6 viste)</h3><p>Calendario integrato (giorno, settimana, due settimane, mese e altro) collegato alle note.</p></div>
+        <div class="mh-card"><h3>⚡ Contatori</h3><p>Registra letture periodiche (luce, acqua, gas, carburante) con calcolo di consumi e costi.</p></div>
+        <div class="mh-card"><h3>🏷️ Prodotti e storico prezzi</h3><p>Tieni traccia di specifiche e variazioni di prezzo nel tempo con scarto percentuale.</p></div>
+        <div class="mh-card"><h3>⚖️ Confronti multivaluta</h3><p>Confronta offerte in valute diverse evidenziando la scelta più conveniente o consigliata.</p></div>
+        <div class="mh-card"><h3>🌦️ Ambiente (meteo, acqua e suolo)</h3><p>Dati meteo via Open-Meteo, valutazione dell’acqua di irrigazione e analisi del terreno.</p></div>
+        <div class="mh-card"><h3>🧬 Esperimenti biologici</h3><p>Modelli di misura riutilizzabili con statistiche automatiche (conteggio, media, min, max).</p></div>
+        <div class="mh-card"><h3>📐 Schizzi tecnici 2D / 3D</h3><p>Area di disegno 2D in scala con calcolo di superfici e volumi per forme 3D.</p></div>
+      </div>
+    </section>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">Strumenti integrati e design multilingua</h2>
+      <ul class="mh-list">
+        <li><strong>Palette dei comandi (Ctrl+K):</strong> accesso istantaneo da tastiera a sezioni, note e strumenti integrati.</li>
+        <li><strong>Convertitore di valute e unità:</strong> tassi di cambio basati su USD con aggiornamento online e convertitore per tempo, massa, volume, area, lunghezza e temperatura.</li>
+        <li><strong>Ricerca testuale e ricerca immagini:</strong> risultati cronologici classici affiancati da una galleria in stile Google Images con didascalie brevi.</li>
+        <li><strong>6 lingue e supporto RTL nativo:</strong> arabo (RTL), inglese, francese, spagnolo, tedesco e italiano, con 12 temi accessibili WCAG.</li>
+        <li><strong>Esportazione in streaming:</strong> esporta i tuoi dati in JSON o CSV con consumo di memoria costante.</li>
+      </ul>
+    </section>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">Prestazioni elevate su grandi volumi</h2>
+      <p class="mh-sec-intro">La versione 1.3.0 Gold utilizza SQLite in modalità WAL con <strong>31 indici automatici</strong> e paginazione diretta in SQL. Benchmark reali su un database da <strong>200.000 note</strong>:</p>
+      <div class="mh-table-wrap">
+        <table class="mh-table">
+          <thead><tr><th>Operazione</th><th>Prima</th><th>1.3.0 Gold</th></tr></thead>
+          <tbody>
+            <tr><td>Avvio finestra</td><td>35,7 s</td><td class="mh-fast">0,4 s</td></tr>
+            <tr><td>Caricamento home</td><td>74,0 s</td><td class="mh-fast">0,6 s</td></tr>
+            <tr><td>Apertura sezione</td><td>42,3 s</td><td class="mh-fast">0,2 s</td></tr>
+            <tr><td>Apertura singola nota</td><td>3,9 s</td><td class="mh-fast">&lt; 0,01 s</td></tr>
+            <tr><td>Statistiche globali</td><td>21,0 s</td><td class="mh-fast">0,02 s</td></tr>
+            <tr><td>Vista mensile calendario</td><td>15,1 s</td><td class="mh-fast">0,01 s</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="mh-sec">
+      <h2 class="mh-sec-title">Download ufficiali e avvio rapido</h2>
+      <p class="mh-sec-intro">I pacchetti sono compilati automaticamente per tutti i sistemi desktop insieme al file di verifica <code>SHA256SUMS.txt</code>:</p>
+      <div class="mh-grid-3">
+        <div class="mh-card"><h3>Windows (x64)</h3><p>Installer ufficiale (<code>.exe</code>) e versione portatile (<code>.zip</code>).</p></div>
+        <div class="mh-card"><h3>Linux (x86_64)</h3><p><code>.AppImage</code> universale, pacchetti <code>.deb</code> / <code>.rpm</code> e archivio portatile <code>.tar.gz</code>.</p></div>
+        <div class="mh-card"><h3>macOS</h3><p>Pacchetti <code>.dmg</code> dedicati per Apple Silicon (<code>arm64</code>) e Intel (<code>x86_64</code>).</p></div>
+      </div>
+      <div class="mh-note-box">Puoi provare tutti i 13 tipi di note con dati temporanei senza toccare il tuo archivio personale:</div>
+      <code class="mh-code">git clone https://github.com/moussahamdi/moussahamdi-notebook.git
+cd moussahamdi-notebook
+pip install -r requirements.txt
+python main.py --demo</code>
+    </section>
+
+    <footer class="mh-footer">
+      <span>Gratuito per uso personale e commerciale • © Moussa Hamdi</span>
+      <div class="mh-footer-links">
+        <a href="https://www.moussahamdi.com">www.moussahamdi.com</a>
+        <a href="https://github.com/moussahamdi/moussahamdi-notebook/releases" target="_blank" rel="noopener noreferrer">Download</a>
+        <a href="https://github.com/moussahamdi/moussahamdi-notebook/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Changelog</a>
+      </div>
+    </footer>
+  </article>
+</div>
+
+<script>
+(function(){var root=document.getElementById("mh-nb-page");if(!root)return;var langs=["ar","en","fr","es","de","it"];var btns=root.querySelectorAll("[data-set-lang]");var panels=root.querySelectorAll(".mh-panel[data-lang]");function applyLang(code,save){if(langs.indexOf(code)===-1)code="ar";root.setAttribute("lang",code);root.setAttribute("dir",code==="ar"?"rtl":"ltr");for(var i=0;i<panels.length;i++){var on=panels[i].getAttribute("data-lang")===code;panels[i].classList.toggle("is-active",on)}for(var j=0;j<btns.length;j++){var active=btns[j].getAttribute("data-set-lang")===code;btns[j].classList.toggle("is-active",active);btns[j].setAttribute("aria-pressed",active?"true":"false")}if(save){try{localStorage.setItem("mh_nb_lang",code)}catch(e){}try{if(history&&history.replaceState){history.replaceState(null,"","#"+code)}}catch(e){}}}for(var k=0;k<btns.length;k++){btns[k].addEventListener("click",function(){applyLang(this.getAttribute("data-set-lang"),true)})}var initial="";try{var params=new URLSearchParams(window.location.search);var q=params.get("lang");if(q&&langs.indexOf(q.toLowerCase())!==-1)initial=q.toLowerCase()}catch(e){}if(!initial&&window.location.hash){var h=window.location.hash.replace("#","").toLowerCase();if(langs.indexOf(h)!==-1)initial=h}if(!initial){try{var saved=localStorage.getItem("mh_nb_lang");if(saved&&langs.indexOf(saved)!==-1)initial=saved}catch(e){}}applyLang(initial||"ar",false)})();
+</script>

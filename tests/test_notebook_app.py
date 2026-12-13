@@ -1,4 +1,4 @@
-"""MOUSSAHAMDI Notebook 1.3.0 Gold — Automated test suite (run: pytest  or  python tests/test_notebook_app.py)."""
+"""MOUSSAHAMDI Notebook 1.5.0 Gold — Automated test suite (run: pytest  or  python tests/test_notebook_app.py)."""
 
 from __future__ import annotations
 
@@ -224,7 +224,7 @@ def test_ui_and_calendar_views() -> None:
             win = NotebookMessengerWindow(svc, lang="ar", theme="light", scheme="emerald")
             app.processEvents()
 
-            assert __version__ == "1.3.0"
+            assert __version__ == "1.5.0"
             assert win.windowTitle() == __full_title__
 
             # Verify 6-View CalendarDialog
@@ -324,7 +324,7 @@ def test_palette_contrast_and_type_colors() -> None:
 
 
 def test_redesigned_shell_sidebar_palette_and_chips() -> None:
-    from PySide6.QtWidgets import QPushButton
+    from PySide6.QtWidgets import QPushButton, QScrollArea
 
     from notebook_app.ui.dialogs.command_palette import CommandPaletteDialog
     from notebook_app.ui.views.main_window import SidebarItem
@@ -380,17 +380,35 @@ def test_redesigned_shell_sidebar_palette_and_chips() -> None:
             assert shell.property("chrome") in ("round", "solid")
             assert win.layoutDirection() == Qt.RightToLeft
 
-            tree_items = [b for b in win.sidebar.findChildren(QPushButton) if b.objectName() == "NbTreeBtn"]
-            assert len(tree_items) == len(accepting), "Sidebar must list every note-accepting section"
-            tree_items[0].click()
+            # Microsoft Edge-style vertical tabs sidebar + top main categories navbar
+            assert 180 <= win.sidebar.width() <= 240, f"Expected Edge vertical tabs sidebar, got width={win.sidebar.width()}"
+            assert win.btn_new_tab in win.sidebar.findChildren(QPushButton)
+            assert win.btn_settings_gear in win.sidebar.findChildren(QPushButton)
+            assert win.btn_settings_gear.y() > win.btn_new_tab.y(), "Options button must sit at the bottom of the vertical tabs sidebar"
+            assert win._open_items_strip in win.sidebar.findChildren(QScrollArea)
+            assert not win.status_bar.findChildren(QPushButton, "TaskbarBtn")
+            assert not win.status_bar.findChildren(QPushButton, "TaskbarStatsBtn")
+            assert not win.status_bar.findChildren(QPushButton, "TaskbarActiveItem"), "Tabs must live in the Edge vertical sidebar, not status_bar"
+
+            # Top categories navbar is removed; Home navigation relies on the bottom breadcrumb path
+            assert not hasattr(win, "_cat_nav_strip"), "Top categories navbar strip must be removed"
+            assert win.top_bar.isHidden(), "NbTopBar must stay hidden on Home with zero wasted vertical space"
+            assert win.nav_home in win.bc_bar.findChildren(QPushButton)
+            assert win.btn_sidebar_toggle in win.status_bar.findChildren(QPushButton)
+            top_cats = [s for s in svc.list_sections() if s.get("parent_id") is None and not s.get("accepts_notes")]
+            if top_cats:
+                win.open_category(top_cats[0]["id"])
+                app.processEvents()
+                assert win.current_view == "forum" and win.current_category_id == top_cats[0]["id"]
+
+            win.open_section(accepting[0]["id"])
             app.processEvents()
             assert win.current_view == "section" and win.current_section_id == accepting[0]["id"]
-            # the tree is rebuilt on every reload: re-query it and check the active highlight
-            fresh = [b for b in win.sidebar.findChildren(QPushButton) if b.objectName() == "NbTreeBtn"]
-            assert any(isinstance(b, SidebarItem) and b.property("active") == "true" for b in fresh)
+            assert win.top_bar.isVisible() and win._top_actions_host.isVisible()
             win.nav_home.click()
             app.processEvents()
-            assert win.current_view == "forum" and win.nav_home.property("active") == "true"
+            assert win.current_view == "forum" and win.current_category_id is None
+            assert win.nav_home.property("active") == "true" and win.top_bar.isHidden()
 
             was_hidden = win.sidebar.isHidden()
             win._on_toggle_sidebar()
@@ -510,8 +528,9 @@ def test_calendar_week_and_two_week_grid() -> None:
                 assert len(heads) == 7 and len(cells) == 7
                 assert sorted(pos(grid, h) for h in heads) == [(0, c) for c in range(7)]
                 assert sorted(pos(grid, c) for c in cells) == [(1, c) for c in range(7)]
-                assert len(cards) == 2 or len(cards) == 3  # tomorrow may fall in next week when today is the last day of the week
                 today_col = (today.weekday() + 2) % 7  # weeks start on Saturday
+                expected_week_cards = 1 if today_col == 6 else 2  # tomorrow falls in next week when today is Friday
+                assert len(cards) == expected_week_cards, f"Expected {expected_week_cards} cards for weekday col {today_col}, got {len(cards)}"
                 today_cards = [c for c in cards if "09:00" in " ".join(lbl.text() for lbl in c.findChildren(QLabel))]
                 assert len(today_cards) == 1
                 assert pos(grid, today_cards[0].parentWidget())[1] == today_col, "Card must sit under its own weekday"
@@ -616,8 +635,8 @@ def test_splash_screen_bootstrap_and_release_version() -> None:
                 assert sp.is_closed
         app.processEvents()
 
-        # 6. release 1.2.0: version constants agree everywhere
-        assert __version__ == "1.3.0" and __release_tag__ == "1.3.0 Gold" and __full_title__ == "MOUSSAHAMDI Notebook 1.3.0 Gold"
+        # 6. release 1.5.0: version constants agree everywhere
+        assert __version__ == "1.5.0" and __release_tag__ == "1.5.0 Gold" and __full_title__ == "MOUSSAHAMDI Notebook 1.5.0 Gold"
         # (pyproject.toml / CHANGELOG.md / packaging files are not part of the flat bundle)
         print("[PASS] 7. Splash Screen, Start-up Bootstrap, Opt-out, 6 Languages & Release 1.2.0 Consistency")
     finally:
@@ -677,6 +696,918 @@ def test_v127_specialized_notes_currency_units_and_engineering() -> None:
             db.dispose()
 
 
+def test_window_pattern_single_line_chips_and_home_breadcrumb() -> None:
+    """Verify full-window pattern shell, single-line chip strips, and untruncated Arabic Home breadcrumb."""
+    from PySide6.QtWidgets import QFrame, QLabel
+    from notebook_app.services.validators import WINDOW_PATTERNS
+    from notebook_app.ui.components.widgets import HorizontalChipStrip, PatternShellFrame
+    from notebook_app.ui.views.main_window import CrumbButton
+
+    app = QApplication.instance() or QApplication(sys.argv)
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_dir = Path(tmp)
+        db = DatabaseManager(tmp_dir / "pattern_ui.db")
+        try:
+            svc = NoteService(db)
+            svc.seed_if_empty()
+
+            # 1. Pattern settings persistence (presets + custom image)
+            cfg = svc.get_pattern_config()
+            assert cfg["mode"] == "preset" and cfg["preset"] == "geometric"
+            for pat in WINDOW_PATTERNS:
+                updated = svc.set_pattern_preset(pat)
+                assert updated["mode"] == "preset" and updated["preset"] == pat
+            custom_img = _write_dummy_png(tmp_dir / "pat.png")
+            custom_cfg = svc.set_custom_pattern(custom_img)
+            assert custom_cfg["mode"] == "custom" and Path(custom_cfg["custom_path"]).exists()
+            svc.set_pattern_preset("geometric")
+
+            # 2. Main window uses PatternShellFrame (no top CoverBanner)
+            win = NotebookMessengerWindow(svc, lang="ar", theme="light", scheme="emerald")
+            win.resize(1120, 760)
+            win.show()
+            for _ in range(4):
+                app.processEvents()
+            assert isinstance(win.centralWidget(), PatternShellFrame)
+            assert not hasattr(win, "cover_banner")
+
+            # 3. Arabic Home breadcrumb ("🏠 الرئيسية") lives in the bottom status bar and top bar is hidden on Home
+            assert win.bc_bar.parentWidget() is win.status_bar, "Notes breadcrumb path must reside in status_bar"
+            crumbs = [w for w in win.bc_bar.findChildren(CrumbButton)]
+            assert len(crumbs) == 1 and crumbs[0].text() == "🏠 الرئيسية", f"Unexpected home crumbs: {[c.text() for c in crumbs]}"
+            assert not win._content_host.findChildren(QFrame, "NbPageHeader"), "Home must start directly at the top"
+            top_bar = win.findChild(QFrame, "NbTopBar")
+            assert win.bc_bar not in top_bar.findChildren(QFrame), "Breadcrumb must no longer be inside NbTopBar"
+            assert top_bar.isHidden(), "Top bar must be hidden on Home when there are no contextual view actions"
+
+            # Category descriptions must not add vertical height (rendered inline on the single header row)
+            cat_plain = svc.create_section("تصنيف بلا وصف", icon="📂", accepts_notes=False, description="")
+            cat_desc = svc.create_section(
+                "تصنيف بوصف",
+                icon="📂",
+                accepts_notes=False,
+                description="وصف طويل للتصنيف لا يأخذ أي ارتفاع إضافي من الشاشة بل يندمج بسطر العنوان",
+            )
+            svc.create_section("قسم اختبار أ", icon="📁", parent_id=cat_plain["id"], accepts_notes=True)
+            svc.create_section("قسم اختبار ب", icon="📁", parent_id=cat_desc["id"], accepts_notes=True)
+            win.reload()
+            for _ in range(4):
+                app.processEvents()
+            cat_boxes = win._content_host.findChildren(QFrame, "ForumCategoryBox")
+            assert len(cat_boxes) >= 3, "Expected ForumCategoryBox widgets on Home"
+            first_cat_top = cat_boxes[0].mapTo(win.content_card, cat_boxes[0].rect().topLeft()).y()
+            assert first_cat_top <= 16, f"Home content must start immediately at top of content_card, y={first_cat_top}"
+            b_plain = next(b for b in cat_boxes if any("تصنيف بلا وصف" in l.text() for l in b.findChildren(QLabel)))
+            b_desc = next(b for b in cat_boxes if any("تصنيف بوصف" in l.text() for l in b.findChildren(QLabel)))
+            assert b_desc.height() == b_plain.height(), f"Category description must not add height: {b_desc.height()} vs {b_plain.height()}"
+
+            # Multi-section independent collapse / expand + persistence across reload & restart
+            pid1, pid2 = int(cat_plain["id"]), int(cat_desc["id"])
+            box1, btn1, kids1 = win._category_widgets[pid1]
+            box2, btn2, kids2 = win._category_widgets[pid2]
+            assert kids1 is not None and kids2 is not None and not kids1.isHidden() and not kids2.isHidden()
+            btn1.click()
+            app.processEvents()
+            assert win.is_section_collapsed(pid1) and kids1.isHidden() and box1.property("collapsed") == "true"
+            assert not win.is_section_collapsed(pid2) and not kids2.isHidden(), "Collapsing one section must not affect others"
+            btn2.click()
+            app.processEvents()
+            assert win.is_section_collapsed(pid1) and win.is_section_collapsed(pid2), "Multiple sections must stay collapsed simultaneously"
+            assert kids1.isHidden() and kids2.isHidden()
+            # Reload preserves both collapsed sections
+            win.reload()
+            app.processEvents()
+            assert win._category_widgets[pid1][2].isHidden() and win._category_widgets[pid2][2].isHidden()
+            # Expanding section 1 keeps section 2 collapsed
+            win._category_widgets[pid1][1].click()
+            app.processEvents()
+            assert not win.is_section_collapsed(pid1) and not win._category_widgets[pid1][2].isHidden()
+            assert win.is_section_collapsed(pid2) and win._category_widgets[pid2][2].isHidden()
+            # Persistence across a brand new window instance
+            win2 = NotebookMessengerWindow(svc, lang="ar", theme="light", scheme="emerald")
+            win2.show()
+            app.processEvents()
+            assert not win2.is_section_collapsed(pid1) and win2.is_section_collapsed(pid2)
+            assert win2._category_widgets[pid2][2].isHidden()
+            win2.collapse_all_sections()
+            app.processEvents()
+            assert all(win2.is_section_collapsed(cid) for cid in win2._category_widgets)
+            win2.expand_all_sections()
+            app.processEvents()
+            assert all(not win2.is_section_collapsed(cid) for cid in win2._category_widgets)
+            win2.close()
+            win.expand_all_sections()
+            app.processEvents()
+
+            # 4. Section view: single-line type filter chips & note tag chips, untruncated Home crumb
+            sec_id = svc.list_note_accepting_sections()[0]["id"]
+            n_test = svc.create_note(
+                "ملاحظة اختبارية بعدة أوسمة للتأكد من بقائها في سطر واحد.",
+                tags="وسم1، وسم2، وسم3، وسم4، وسم5، وسم6، وسم7",
+                section_id=sec_id,
+            )
+            win.open_section(sec_id)
+            for _ in range(4):
+                app.processEvents()
+
+            sec_crumbs = [w for w in win.bc_bar.findChildren(CrumbButton)]
+            assert sec_crumbs and sec_crumbs[0].text() == "🏠 الرئيسية", [c.text() for c in sec_crumbs]
+            assert not win._content_host.findChildren(QFrame, "NbPageHeader"), "Section must start directly after breadcrumb/chips"
+
+            assert isinstance(win._type_chip_strip, HorizontalChipStrip)
+            assert win._type_chip_strip.height() <= 36
+            assert win.btn_type_all.height() == 28 and win.btn_type_all.height() < win._type_chip_strip._scroll.height()
+            assert all(b.height() == 28 for b in win._type_filter_btns.values()), "Type chips must fit cleanly without vertical clipping"
+            assert win.type_filter_bar.parentWidget() is win.top_bar, "Note-type chips must sit inside NbTopBar next to Edit Section"
+            assert win._top_actions_lay.count() == 1, "Duplicate Add Note button must be removed from Section view top actions"
+            sec_action_btn = win._top_actions_lay.itemAt(0).widget()
+            assert sec_action_btn is not None and sec_action_btn.text() == "✎"
+            sb = win._type_chip_strip._scroll.horizontalScrollBar()
+            assert sb.value() == sb.minimum(), "RTL single-line chip strip must start at the right edge (الكل)"
+
+            assert not hasattr(win, "_cat_nav_strip")
+            assert win._open_items_strip.parentWidget() is win.sidebar
+
+            # 5. Note detail view: NoteDetailCard starts immediately after contextual top actions bar
+            win.open_note_detail(n_test["id"])
+            for _ in range(4):
+                app.processEvents()
+            detail_cards = win._content_host.findChildren(QFrame, "NoteDetailCard")
+            assert detail_cards
+            assert top_bar.isVisible()
+            tb_bottom = top_bar.mapTo(win.content_card, top_bar.rect().bottomLeft()).y()
+            detail_top = detail_cards[0].mapTo(win.content_card, detail_cards[0].rect().topLeft()).y()
+            assert detail_top - tb_bottom <= 12, f"Note detail must start right after top actions bar, gap={detail_top - tb_bottom}"
+            assert win._top_actions_host.isVisible() and win._top_actions_lay.count() >= 6
+
+            win.close()
+            print("[PASS] 9. Full-Window Pattern Shell, Single-Line Chips & Untruncated Home Breadcrumb")
+        finally:
+            db.dispose()
+
+
+def _write_dummy_wav(path: Path, seconds: float = 0.25) -> Path:
+    import wave
+
+    rate = 8000
+    n_frames = max(1, int(rate * seconds))
+    with wave.open(str(path), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(rate)
+        wf.writeframes(b"\x00\x00" * n_frames)
+    return path
+
+
+def test_v140_taskbar_favorites_search_copy_comments_and_audio() -> None:
+    """v1.4.0 — Taskbar buttons, Favorites bar, Open-items switcher, Narrative stats, Inline search, 5% fullscreen, Copy/Edit/Hashtags/Tooltips & Audio Radio."""
+    from PySide6.QtCore import QRect
+    from PySide6.QtWidgets import QFrame, QPushButton
+
+    from notebook_app.core.i18n import icon_tooltip
+    from notebook_app.ui.components.title_bar import compute_fullscreen_margins, compute_fullscreen_rect
+    from notebook_app.ui.dialogs.about_dialog import AboutDialog
+    from notebook_app.ui.dialogs.note_dialog import _build_icon_combo
+    from notebook_app.ui.dialogs.statistics_dialog import StatisticsDialog, build_narrative_statistics
+
+    app = QApplication.instance() or QApplication(sys.argv)
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_dir = Path(tmp)
+        db = DatabaseManager(tmp_dir / "v140.db")
+        try:
+            svc = NoteService(db)
+            svc.seed_if_empty()
+
+            # 1. Centered 95%-of-screen fullscreen rect & Wayland symmetric margins
+            fs = compute_fullscreen_rect(QRect(0, 0, 1920, 1080), margin_ratio=0.05)
+            assert fs == QRect(48, 27, 1824, 1026), fs
+            assert compute_fullscreen_margins(QRect(0, 0, 1920, 1080), margin_ratio=0.05) == (48, 27, 48, 27)
+
+            # 2. About dialog displays 1.5.0 Gold
+            ar_i18n = I18n("ar")
+            about = AboutDialog(ar_i18n, db.db_path, theme="light", scheme="emerald")
+            about_texts = " ".join(lbl.text() for lbl in about.findChildren(QLabel))
+            assert "1.5.0" in about_texts
+            about.close()
+
+            # 3. Fixed icon combo: wide enough, dedicated objectName, non-empty tooltips
+            ic_cb = _build_icon_combo("💬", lang="ar")
+            assert ic_cb.objectName() == "IconCombo" and ic_cb.width() >= 88
+            assert ic_cb.toolTip() and "💬" in ic_cb.toolTip()
+            assert icon_tooltip("ar", "💬") != icon_tooltip("en", "💬")
+
+            # 4. Favorites lists holding heterogeneous note types
+            sec_id = svc.list_note_accepting_sections()[0]["id"]
+            n_simple = svc.create_note("ملاحظة بسيطة لاختبار المفضلة والهاشتاج", tags="برمجة، تطوير", section_id=sec_id)
+            n_bm = svc.create_note(
+                "مرجع توثيق بايثون",
+                tags="برمجة",
+                section_id=sec_id,
+                note_type="bookmark",
+                bookmark_data={"url": "https://docs.python.org", "site_name": "Python Docs"},
+            )
+            fav_folder = svc.create_favorite_list("مجلد التطوير", icon="📁", node_kind="folder")
+            fav_sub = svc.create_favorite_list("مجلد فرعي", icon="📁", parent_id=fav_folder["id"], node_kind="folder")
+            fav = svc.create_favorite_list(
+                "قائمة التطوير", icon="📄", description="تجميع متعدد الأنواع", parent_id=fav_sub["id"], node_kind="page"
+            )
+            assert fav_folder["node_kind"] == "folder" and fav_sub["parent_id"] == fav_folder["id"]
+            assert fav["node_kind"] == "page" and fav["parent_id"] == fav_sub["id"]
+            fav_bc = svc.get_favorite_breadcrumb(fav["id"])
+            assert [b["id"] for b in fav_bc] == [fav_folder["id"], fav_sub["id"], fav["id"]]
+            # Guard: cannot place folder/page inside a page, nor create a folder cycle
+            try:
+                svc.create_favorite_list("خطأ", parent_id=fav["id"], node_kind="page")
+                raise AssertionError("Expected error when parent is a page")
+            except ValueError as exc:
+                assert "FAVORITE_PARENT_MUST_BE_FOLDER" in str(exc)
+            try:
+                svc.update_favorite_list(fav_folder["id"], parent_id=fav_sub["id"], update_parent=True)
+                raise AssertionError("Expected cycle guard error")
+            except ValueError as exc:
+                assert "FAVORITE_CYCLE_NOT_ALLOWED" in str(exc)
+            assert svc.add_note_to_favorite_list(fav["id"], n_simple["id"])
+            assert svc.add_note_to_favorite_list(fav["id"], n_bm["id"])
+            fav_notes = svc.get_favorite_list_notes(fav["id"])
+            assert {r["note_type"] for r in fav_notes} == {"simple", "bookmark"}
+
+            # 5. Comment editing + multi-comment consecutive selection & batch copy
+            c1 = svc.add_comment(n_simple["id"], "التعليق الأول للاختبار", icon="💬")
+            c2 = svc.add_comment(n_simple["id"], "التعليق الثاني قبل التعديل", icon="💡")
+            c3 = svc.add_comment(n_simple["id"], "التعليق الثالث للاختبار", icon="✅")
+            c2_upd = svc.update_comment(c2["id"], "التعليق الثاني بعد التعديل", icon="⭐")
+            assert c2_upd["body"] == "التعليق الثاني بعد التعديل" and c2_upd["icon"] == "⭐"
+
+            # 6. Voice recordings on note & comment + newest-to-oldest Radio feed
+            w1 = _write_dummy_wav(tmp_dir / "clip1.wav", 0.3)
+            w2 = _write_dummy_wav(tmp_dir / "clip2.wav", 0.5)
+            au_note = svc.add_audio_attachment(n_simple["id"], w1, title="تسجيل قديم", duration_ms=300)
+            c_voice = svc.add_comment(n_simple["id"], "", icon="🎙️", audio_path=w2, audio_duration_ms=500, audio_title="تسجيل أحدث")
+            assert c_voice["audio_attachments"] and len(c_voice["audio_attachments"]) == 1
+            feed = svc.get_audio_radio_feed()
+            assert len(feed) >= 2
+            assert feed[0]["title"] == "تسجيل أحدث" and feed[1]["id"] == au_note["id"]
+
+            # 7. Main window UI verification: taskbar, open items, stats RTL placement, favorites view, inline search, hashtags, comments, Radio & auto-pause
+            win = NotebookMessengerWindow(svc, lang="ar", theme="light", scheme="emerald")
+            win.resize(1160, 780)
+            win.show()
+            for _ in range(5):
+                app.processEvents()
+
+            # Options button at bottom of Edge vertical tabs sidebar holds all tools & settings
+            assert hasattr(win, "btn_settings_gear") and win.btn_settings_gear.isVisible()
+            assert win.btn_settings_gear.y() > win.btn_new_tab.y(), "Options button must sit at the bottom of the vertical tabs sidebar"
+            assert not win.status_bar.findChildren(QPushButton, "TaskbarBtn")
+            assert not win.status_bar.findChildren(QPushButton, "TaskbarStatsBtn")
+            gear_menu = win._build_settings_gear_menu()
+            gear_keys = {
+                (a.menu().property("tool_key") if a.menu() is not None else a.data())
+                for a in gear_menu.actions()
+                if not a.isSeparator()
+            }
+            assert gear_keys == {
+                "search", "img_search", "calendar", "units", "currencies", "new_section",
+                "appearance", "theme", "language", "radio", "statistics", "export", "about",
+            }, gear_keys
+            # Verify toggling theme via the gear menu action works cleanly
+            theme_act = next(a for a in gear_menu.actions() if a.data() == "theme")
+            prev_theme = win.theme
+            theme_act.trigger()
+            app.processEvents()
+            assert win.theme != prev_theme
+            win._on_toggle_theme()
+            app.processEvents()
+            assert win.theme == prev_theme
+
+            # Narrative statistics dialog
+            narrative = build_narrative_statistics(svc, win.i18n)
+            assert "ملاحظة" in narrative and "تسجيلًا صوتيًا" in narrative
+            sdlg = StatisticsDialog(svc, win.i18n, theme="light", scheme="emerald", parent=win)
+            assert sdlg.report_view.toPlainText().strip()
+            sdlg.close()
+
+            # Browser-style tabs: normal navigation stays in the active tab; new_tab() keeps prior tab open
+            win.open_favorite_list(fav["id"])
+            app.processEvents()
+            assert win.current_view == "favorites"
+            win.open_note_detail(n_simple["id"])
+            app.processEvents()
+            assert win.current_view == "note"
+            open_btns = [b for b in win._open_items_strip.findChildren(QPushButton) if b.objectName() == "TaskbarActiveItem"]
+            assert len(open_btns) == 1, f"Navigating in active tab must not leave extra tabs behind, got {len(open_btns)}"
+            assert open_btns[0].property("active") == "true"
+
+            # Open a second tab (+) and navigate to a section -> first tab remains intact on n_simple
+            win.new_tab()
+            app.processEvents()
+            assert win.current_view == "forum"
+            win.open_section(sec_id)
+            app.processEvents()
+            open_btns = [b for b in win._open_items_strip.findChildren(QPushButton) if b.objectName() == "TaskbarActiveItem"]
+            assert len(open_btns) == 2
+            assert sum(1 for b in open_btns if b.property("active") == "true") == 1
+            win.switch_to_tab(0)
+            app.processEvents()
+            assert win.current_view == "note" and win.current_note_id == n_simple["id"]
+            win.close_tab(1)
+            app.processEvents()
+            open_btns = [b for b in win._open_items_strip.findChildren(QPushButton) if b.objectName() == "TaskbarActiveItem"]
+            assert len(open_btns) == 1
+
+            # Consecutive comment selection & batch copy
+            win.select_consecutive_comments(0, 1)
+            app.processEvents()
+            assert win._comment_sel_bar is not None and win._comment_sel_bar.isVisible()
+            win._on_copy_selected_comments()
+            clip_txt = app.clipboard().text()
+            assert "التعليق الأول للاختبار" in clip_txt and "التعليق الثاني بعد التعديل" in clip_txt
+
+            # Clickable hashtag opens Tag View
+            win.open_tag_view("برمجة")
+            app.processEvents()
+            assert win.current_view == "tag" and win.current_tag == "برمجة"
+
+            # Branded Facebook-style Emerald & Gold title bar: wordmark, no version badge, 3 action icons & stretching search
+            assert win.title_bar.property("branded") == "true"
+            assert win.title_bar.title_lbl.property("wordmark") == "true"
+            assert win.title_bar.title_lbl.pixmap() is not None and not win.title_bar.title_lbl.pixmap().isNull()
+            assert not win.title_bar.badge_lbl.isVisible() and win.title_bar.badge_lbl.text() == ""
+            for tb_btn in (win.btn_favorites_menu, win.btn_title_add, win.btn_calendar, win.btn_title_radio):
+                assert tb_btn.objectName() == "TitleActionBtn" and tb_btn.isVisible() and tb_btn.toolTip()
+            assert win.btn_favorites_menu.text() == "🗂️", f"Favorites icon must be folders, got {win.btn_favorites_menu.text()!r}"
+            assert win.btn_title_add.text() == "📝", f"Add icon must be note & pen, got {win.btn_title_add.text()!r}"
+            assert win.btn_title_add.menu() is not None and len(win.btn_title_add.menu().actions()) >= len(NOTE_TYPES) + 3
+
+            # Right sidebar vertical tabs are strictly RTL in Arabic (icon on the right of text)
+            tab_rows = [f for f in win._open_items_strip.findChildren(QFrame) if f.objectName() == "EdgeVerticalTab"]
+            assert tab_rows and tab_rows[0].layoutDirection() == Qt.RightToLeft
+            tab_ic = tab_rows[0].findChild(QLabel, "NbItemIcon")
+            tab_tx = tab_rows[0].findChild(QLabel, "NbItemText")
+            assert tab_ic is not None and tab_tx is not None and tab_ic.x() > tab_tx.x(), "RTL tab icon must sit to the right of text"
+
+            # Opening a Favorites Folder shows nested sub-folders/pages; opening nested page shows hierarchical breadcrumb
+            win.open_favorite_list(fav_folder["id"])
+            app.processEvents()
+            assert win.current_view == "favorites" and win.current_fav_list_id == fav_folder["id"]
+            assert any(
+                "مجلد فرعي" in lbl.text()
+                for lbl in win._content_host.findChildren(QLabel)
+            ), "Favorites folder view must render nested sub-folders"
+            win.open_favorite_list(fav["id"])
+            app.processEvents()
+            bc_texts = " ".join(w.text() for w in [*win.bc_bar.findChildren(QPushButton), *win.bc_bar.findChildren(QLabel)])
+            assert "مجلد التطوير" in bc_texts and "مجلد فرعي" in bc_texts and "قائمة التطوير" in bc_texts, bc_texts
+            win.resize(900, 720)
+            app.processEvents()
+            w_narrow = win.title_search_input.width()
+            win.resize(1260, 780)
+            app.processEvents()
+            w_wide = win.title_search_input.width()
+            assert w_wide > w_narrow + 200, f"Title search bar must stretch across title bar ({w_narrow} -> {w_wide})"
+            # Radio icon toggles radio bar and highlights active
+            win.btn_title_radio.click()
+            app.processEvents()
+            assert win.radio_bar.isVisible() and win.btn_title_radio.property("active") == "true"
+            win.btn_title_radio.click()
+            app.processEvents()
+            assert not win.radio_bar.isVisible() and win.btn_title_radio.property("active") == "false"
+
+            # Inline live search in title bar populates dropdown and jumps directly to result
+            win.title_search_input.setText("بايثون")
+            win._run_inline_search()
+            app.processEvents()
+            assert win._search_popup.list_widget.count() >= 1
+            win._search_popup.activate_current()
+            app.processEvents()
+            assert win.current_view in ("note", "tag", "section")
+
+            # Audio Radio playback + auto-pause-on-typing toggle
+            assert win.audio.start_radio(feed, 0)
+            assert win.audio.is_playing
+            win.audio.set_pause_on_typing(True)
+            win.audio.notify_user_typing()
+            assert not win.audio.is_playing, "Playback must auto-pause when typing is detected"
+            win.audio.resume()
+            assert win.audio.is_playing
+            win.audio.set_pause_on_typing(False)
+            win.audio.notify_user_typing()
+            assert win.audio.is_playing, "Playback must continue when auto-pause-on-typing is disabled"
+            win.audio.stop()
+
+            # Always-on-Top pin preserves exact geometry/position/state and never re-centers or resizes
+            from unittest.mock import patch
+            from notebook_app.ui.components import title_bar as tb_mod
+
+            win.setGeometry(140, 90, 980, 680)
+            app.processEvents()
+            geo_before = QRect(win.geometry())
+            win.title_bar.btn_ontop.click()
+            app.processEvents()
+            assert win.title_bar.btn_ontop.isChecked() and win.title_bar.btn_ontop.property("active") == "true"
+            assert win.geometry() == geo_before, f"Pinning must preserve geometry: {geo_before} != {win.geometry()}"
+            win.title_bar.btn_ontop.click()
+            app.processEvents()
+            assert not win.title_bar.btn_ontop.isChecked() and win.title_bar.btn_ontop.property("active") == "false"
+            assert win.geometry() == geo_before, f"Unpinning must preserve geometry: {geo_before} != {win.geometry()}"
+
+            # Wayland KWin script generator & non-destructive DBus routing
+            js_on = tb_mod._build_kwin_keep_above_js(4242, 'MOUSSAHAMDI "Gold"', True)
+            assert "targetPid = 4242;" in js_on and "want = true;" in js_on and "workspace.windowList" in js_on
+            js_off = tb_mod._build_kwin_keep_above_js(4242, "Title", False)
+            assert "want = false;" in js_off
+            kwin_calls: list[bool] = []
+            with patch.object(tb_mod, "_is_wayland_platform", return_value=True), patch.object(
+                tb_mod, "_set_ontop_kwin_dbus", side_effect=lambda _w, en: (kwin_calls.append(en) or True)
+            ):
+                win.title_bar.btn_ontop.click()
+                app.processEvents()
+                assert kwin_calls == [True] and win.title_bar.btn_ontop.isChecked() and win.geometry() == geo_before
+                win.title_bar.btn_ontop.click()
+                app.processEvents()
+                assert kwin_calls == [True, False] and not win.title_bar.btn_ontop.isChecked() and win.geometry() == geo_before
+            # Unsupported Wayland compositor reverts toggle cleanly without changing window geometry
+            with patch.object(tb_mod, "_is_wayland_platform", return_value=True), patch.object(
+                tb_mod, "_set_ontop_kwin_dbus", return_value=False
+            ):
+                win.title_bar.btn_ontop.click()
+                app.processEvents()
+                assert not win.title_bar.btn_ontop.isChecked() and win.geometry() == geo_before
+
+            # Toggle 5%-margin fullscreen
+            win.title_bar.toggle_maximize()
+            app.processEvents()
+            assert win.title_bar.is_expanded_fullscreen
+            win.title_bar.toggle_maximize()
+            app.processEvents()
+            assert not win.title_bar.is_expanded_fullscreen
+
+            # Verify LTR flips the vertical tabs sidebar (and its bottom gear) to the left side of the window
+            win.lang_combo.setCurrentIndex(win.lang_combo.findData("en"))
+            for _ in range(4):
+                app.processEvents()
+            assert win.sidebar.x() < win.content_card.x(), "Vertical tabs sidebar must sit on the left in LTR"
+            assert win.btn_settings_gear.y() > win.btn_new_tab.y()
+
+            win.close()
+            print("[PASS] 10. v1.4.0 Taskbar, Favorites, Narrative Stats, Inline Search, 5% Fullscreen, Copy/Edit/Hashtags & Audio Radio")
+        finally:
+            db.dispose()
+
+
+def test_bugfix_regressions() -> None:
+    """Regression suite covering critical data-integrity, security, UI, calendar, audio, and script fixes."""
+    import csv
+    import math
+    import sqlite3
+
+    from PySide6.QtWidgets import QPushButton
+
+    from notebook_app.core.database import _INDEX_DDL
+    from notebook_app.core.i18n import icon_tooltip
+    from notebook_app.services.unit_service import UnitService
+    from notebook_app.services.validators import (
+        compute_engineering_metrics,
+        compute_meter_metrics,
+        format_offset_minutes,
+        parse_copied_coordinates,
+        validate_bio_payload,
+        validate_bookmark_payload,
+        validate_contact_payload,
+    )
+    from notebook_app.services.weather_service import assess_water_suitability
+    from notebook_app.ui.components.sketch_canvas import TouchSketchCanvas
+    from notebook_app.ui.dialogs.note_dialog import NoteEditorDialog, SectionEditorDialog
+
+    app = QApplication.instance() or QApplication(sys.argv)
+
+    # 1. URL scheme security & host validation
+    for bad_url in ("file:///etc/passwd", "javascript:alert(1)", "smb://host/share.exe", ".", "not a url"):
+        try:
+            validate_bookmark_payload({"url": bad_url})
+            raise AssertionError(f"Expected rejection for {bad_url!r}")
+        except ValueError:
+            pass
+    assert validate_bookmark_payload({"url": "http://localhost:8000"})["url"] == "http://localhost:8000"
+    assert validate_bookmark_payload({"url": "www.example.com"})["url"] == "https://www.example.com"
+
+    # 2. Units precision & validation, meter chronological sorting, bio round-trip, offset rounding, coords parser
+    assert UnitService.convert(1.0, "mg", "t") == 1e-9
+    try:
+        UnitService.convert(10.0, "bogus", "bogus")
+        raise AssertionError("Expected ValueError for unknown units")
+    except ValueError:
+        pass
+    assert format_offset_minutes(59.6) == "1h"
+    assert format_offset_minutes(1439.7) == "1d"
+    mm = compute_meter_metrics(
+        [{"reading_date": "2026-04-01", "value": 150.0}, {"reading_date": "2026-03-01", "value": 100.0}],
+        unit_price=2.0,
+    )
+    assert mm["total_consumption"] == 50.0 and mm["estimated_cost"] == 100.0
+    bio1 = validate_bio_payload({"measurements": [{"name": "Color", "value": "Dark Green"}]})
+    bio2 = validate_bio_payload(bio1)
+    assert bio2["measurements"][0]["value_text"] == "Dark Green"
+    assert compute_engineering_metrics("[]", 40.0, 2.0, "prism")["area"] == 0.0
+    assert parse_copied_coordinates("https://www.openstreetmap.org/?mlon=31.25&mlat=29.96") == [
+        {"latitude": 29.96, "longitude": 31.25, "label": ""}
+    ]
+    assert parse_copied_coordinates("15 N Main St, 20 W Oak Ave") == []
+    assert assess_water_suitability(-2.0, 7.0)["level"] == "danger"
+    assert icon_tooltip("en", "🏠") == "🏠"
+
+    # 3. Database / NoteService regressions
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_dir = Path(tmp)
+        db = DatabaseManager(tmp_dir / "reg?100%20.db")
+        try:
+            svc = NoteService(db)
+            svc.seed_if_empty()
+            secs = svc.list_note_accepting_sections()
+            sec_id = secs[0]["id"]
+
+            # 3a. Rolled-back update_note must NOT unlink existing image
+            img_p = _write_dummy_png(tmp_dir / "keep.png")
+            n_img = svc.create_note(
+                "بطاقة اتصال اختبارية لحماية الصور",
+                section_id=sec_id,
+                note_type="contact",
+                contact_data={"full_name": "Tester"},
+                image_paths=[{"path": str(img_p), "caption": "keep"}],
+            )
+            stored_img = Path(n_img["images"][0]["path"])
+            assert stored_img.exists()
+            try:
+                svc.update_note(
+                    n_img["id"],
+                    body="بطاقة اتصال اختبارية لحماية الصور",
+                    note_type="contact",
+                    contact_data={"full_name": "Tester", "latitude": "not-a-number"},
+                    image_paths=[],
+                )
+                raise AssertionError("Expected ValueError for invalid contact latitude")
+            except ValueError:
+                pass
+            assert stored_img.exists(), "Rolled-back update_note must not delete image file from disk"
+
+            # 3b. Appointment timezone conversion to UTC
+            appt = svc.create_note(
+                body="موعد بتوقيت محلي",
+                section_id=sec_id,
+                note_type="appointment",
+                appointment_data={
+                    "start_at": "2026-06-01T10:00:00+02:00",
+                    "end_at": "2026-06-01T11:00:00+02:00",
+                },
+            )
+            assert appt["appointment_data"]["start_time"] == "08:00"
+            hits = svc.list_appointments_in_range(
+                datetime(2026, 6, 1, 7, 30, tzinfo=timezone.utc),
+                datetime(2026, 6, 1, 8, 30, tzinfo=timezone.utc),
+            )
+            assert any(h["id"] == appt["id"] for h in hits)
+
+            # 3c. Export keyset pagination on non-microsecond timestamps + SameFileError guard + 6 CSV columns
+            con = sqlite3.connect(db.db_path)
+            con.execute(
+                "INSERT INTO notes (section_id, note_type, icon, body, tags, is_pinned, created_at, updated_at) "
+                "VALUES (?, 'simple', '📝', 'ملاحظة بطابع زمني بدون ميكروثانية', '', 0, '2025-01-01 12:00:00', '2025-01-01 12:00:00')",
+                (sec_id,),
+            )
+            con.commit()
+            con.close()
+            svc.db.data_version += 1
+            same_dir_json = db.data_dir / "in_place_backup.json"
+            exp_j = svc.export_with_images(same_dir_json)
+            assert exp_j["notes_count"] >= 4
+            exp_c = svc.export_with_images(tmp_dir / "out.csv")
+            with (tmp_dir / "out.csv").open("r", encoding="utf-8-sig") as fh:
+                header = next(csv.reader(fh))
+            for col in ("meter_summary", "product_summary", "comparison_summary", "environment_summary", "bio_summary", "engineering_summary"):
+                assert col in header
+
+            # 3d. Audio atomicity, cross-note comment rejection, and orphan cleanup on delete
+            wav = _write_dummy_wav(tmp_dir / "voice.wav", 0.2)
+            n_a = svc.create_note("ملاحظة صوتية أولى لاختبار الحذف", section_id=sec_id)
+            n_b = svc.create_note("ملاحظة صوتية ثانية لاختبار الربط", section_id=sec_id)
+            cm_b = svc.add_comment(n_b["id"], "تعليق على الملاحظة الثانية")
+            try:
+                svc.add_audio_attachment(n_a["id"], wav, comment_id=cm_b["id"])
+                raise AssertionError("Expected ValueError on cross-note comment audio attachment")
+            except ValueError:
+                pass
+            before_cm_cnt = len(svc.list_comments(n_a["id"]))
+            try:
+                svc.add_comment(n_a["id"], "", audio_path=tmp_dir / "does_not_exist.wav")
+                raise AssertionError("Expected ValueError on missing audio file")
+            except ValueError:
+                pass
+            assert len(svc.list_comments(n_a["id"])) == before_cm_cnt
+            au_a = svc.add_audio_attachment(n_a["id"], wav)
+            au_path = Path(au_a["path"])
+            assert au_path.exists()
+            svc.delete_note(n_a["id"])
+            assert not au_path.exists(), "delete_note must clean up orphaned audio files"
+
+            # 3e. Currency NaN/Inf/USD validation, section cycle guard, empty note_types & #tag filter
+            for bad_rate in (float("nan"), float("inf"), -5.0):
+                try:
+                    svc.set_manual_rate("EGP", bad_rate)
+                    raise AssertionError("Expected ValueError for non-finite/non-positive rate")
+                except ValueError:
+                    pass
+            try:
+                svc.set_manual_rate("USD", 2.0)
+                raise AssertionError("Expected ValueError when overriding USD base rate")
+            except ValueError:
+                pass
+            parent_sec = svc.create_section("قسم أب", accepts_notes=False)
+            child_sec = svc.create_section("قسم ابن", parent_id=parent_sec["id"], accepts_notes=True)
+            try:
+                svc.update_section(parent_sec["id"], parent_id=child_sec["id"], update_parent=True)
+                raise AssertionError("Expected SECTION_CYCLE_NOT_ALLOWED")
+            except ValueError:
+                pass
+            assert svc.list_notes(note_types=[]) == []
+            n_tag = svc.create_note("ملاحظة اختبار وسم بهاشتاج", tags="تطوير", section_id=sec_id)
+            assert any(r["id"] == n_tag["id"] for r in svc.list_notes(tag_filter="#تطوير"))
+
+            # 3f. UI Dialog data-preservation, RTL alignment, sketch auto-commit, Calendar cross-year
+            meter_n = svc.create_note(
+                "عداد بصفر ابتدائي",
+                section_id=sec_id,
+                note_type="meter",
+                meter_data={"meter_type": "water", "readings": [{"reading_date": "2026-01-01", "value": 0.0, "note": "بداية"}]},
+            )
+            ed = NoteEditorDialog(I18n("ar"), existing=meter_n, sections=secs, service=svc)
+            assert bool(ed.body_ed.alignment() & Qt.AlignAbsolute)
+            pl = ed.get_payload()
+            assert len(pl["meter_data"]["readings"]) == 1 and pl["meter_data"]["readings"][0]["value"] == 0.0
+            ed.close()
+
+            sec_dlg = SectionEditorDialog(I18n("ar"), svc.list_sections(), existing=parent_sec)
+            combo_ids = [sec_dlg.parent_combo.itemData(i) for i in range(sec_dlg.parent_combo.count())]
+            assert child_sec["id"] not in combo_ids and parent_sec["id"] not in combo_ids
+            sec_dlg.close()
+
+            canvas = TouchSketchCanvas(interactive=True)
+            canvas.set_tool("polygon")
+            canvas._active_pts = [[0.0, 0.0], [40.0, 0.0], [40.0, 40.0]]
+            sk = canvas.get_sketch_dict()
+            assert len(sk["shapes"]) == 1 and sk["shapes"][0]["type"] == "polygon"
+
+            # Cross-year appointment must not be counted in December of the next year
+            svc.create_note(
+                body="فعالية رأس السنة",
+                section_id=sec_id,
+                note_type="appointment",
+                appointment_data={"start_at": "2025-12-30T10:00:00+00:00", "end_at": "2026-01-02T10:00:00+00:00"},
+            )
+            cal_2026 = CalendarDialog(svc, I18n("ar"), initial_view="year", anchor_date=date(2026, 6, 1))
+            assert "12 • ديسمبر (1)" not in " ".join(b.text() for b in cal_2026.findChildren(QPushButton))
+            cal_2026.close()
+
+            # MainWindow safety: empty select_consecutive_comments, case-insensitive type filters,
+            # and non-focus-stealing in-window search overlay (no Wayland/X11 flicker loop)
+            win = NotebookMessengerWindow(svc, lang="ar", theme="light", scheme="emerald")
+            win.resize(1100, 740)
+            win.show()
+            app.processEvents()
+            assert not win._search_popup.isWindow(), "Search popup must be an in-window overlay, not a Qt.Tool window"
+            win.title_search_input.setFocus(Qt.MouseFocusReason)
+            win.title_search_input.setText("تطوير")
+            win._run_inline_search()
+            for _ in range(5):
+                app.processEvents()
+            assert win._search_popup.isVisible()
+            assert win.title_search_input.hasFocus()
+            win.select_consecutive_comments(0, 5)
+            win.set_note_type_filters(["Contact"])
+            assert win.selected_note_types == {"contact"}
+            win.close()
+
+            # Script index drop parsing handles UNIQUE indexes cleanly
+            for _table, _ddl in _INDEX_DDL:
+                tokens = _ddl.split()
+                idx_name = tokens[tokens.index("ON") - 1]
+                assert idx_name != "EXISTS" and idx_name.isidentifier()
+
+            app.processEvents()
+            print("[PASS] 11. Comprehensive Bug-Fix Regressions (Security, Atomicity, Export, TZ, UI, Calendar, Scripts)")
+        finally:
+            db.dispose()
+
+
+def test_radio_reliability_and_ffmpeg_log_suppression() -> None:
+    """Verify silent FFmpeg startup (lazy init + log rules) and end-to-end Audio Radio reliability."""
+    import subprocess
+    from PySide6.QtCore import QEventLoop, QTimer
+
+    app = QApplication.instance() or QApplication([])
+
+    # 1. Subprocess startup must NOT print the qt.multimedia.ffmpeg banner
+    env = dict(os.environ)
+    env["QT_QPA_PLATFORM"] = "offscreen"
+    repo_root = Path(__file__).resolve().parent.parent
+    proc = subprocess.run(
+        [sys.executable, str(repo_root / "main.py"), "--demo", "--no-splash", "--smoke-test"],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=30,
+        check=False,
+    )
+    combined = (proc.stdout or "") + "\n" + (proc.stderr or "")
+    assert proc.returncode == 0, f"Smoke test failed ({proc.returncode}): {combined}"
+    assert "SMOKE_TEST_OK" in proc.stdout, combined
+    assert "qt.multimedia.ffmpeg" not in combined, f"FFmpeg startup banner leaked:\n{combined}"
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_dir = Path(tmp)
+        db = DatabaseManager(tmp_dir / "radio_test.db")
+        try:
+            svc = NoteService(db)
+            svc.seed_if_empty()
+            sec_id = svc.list_note_accepting_sections()[0]["id"]
+            n1 = svc.create_note("ملاحظة راديو أولى", section_id=sec_id, icon="🎵")
+            n2 = svc.create_note("ملاحظة راديو ثانية", section_id=sec_id, icon="🎙️")
+
+            w_old = _write_dummy_wav(tmp_dir / "old.wav", 0.25)
+            w_bad = tmp_dir / "corrupt.wav"
+            w_bad.write_bytes(b"NOT_A_VALID_WAV_STREAM")
+            w_new = _write_dummy_wav(tmp_dir / "new.wav", 0.25)
+
+            au_old = svc.add_audio_attachment(n1["id"], w_old, title="مقطع قديم", duration_ms=0)
+            au_bad = svc.add_audio_attachment(n2["id"], w_bad, title="مقطع تالف", duration_ms=0)
+            au_new = svc.add_audio_attachment(n2["id"], w_new, title="مقطع جديد", duration_ms=250)
+
+            win = NotebookMessengerWindow(svc, lang="ar", theme="light", scheme="emerald")
+            win.resize(1120, 720)
+            win.show()
+            app.processEvents()
+
+            # 2. Lazy multimedia initialization: player is not created until playback starts
+            assert win.audio._player is None, "QMediaPlayer must be initialized lazily, not on window startup"
+
+            # 3. Opening Radio bar does NOT falsely highlight btn_settings_gear; transport controls stay LTR & non-overlapping
+            win.btn_title_radio.click()
+            app.processEvents()
+            assert win.radio_bar.isVisible()
+            assert win.radio_bar.minimumSizeHint().width() <= 600, f"Radio bar too wide: {win.radio_bar.minimumSizeHint()}"
+            assert hasattr(win, "btn_radio_playlist") and win.btn_radio_playlist.isVisible()
+            assert win.btn_title_radio.property("active") == "true"
+            assert win.btn_settings_gear.property("active") != "true"
+            assert (
+                win.btn_radio_prev.geometry().right() < win.btn_radio_play.geometry().left()
+                and win.btn_radio_play.geometry().right() < win.btn_radio_next.geometry().left()
+                and win.btn_radio_next.geometry().right() < win.btn_radio_stop.geometry().left()
+            ), "Transport controls must stay in standard LTR order [⏮ ▶ ⏭ ⏹] with zero overlap"
+            win.audio.stop()
+
+            # 4. Queue index must be updated BEFORE playback_changed fires on play_next / play_prev
+            clean_feed = [it for it in svc.get_audio_radio_feed() if it["id"] != au_bad["id"]]
+            assert len(clean_feed) == 2
+            seen_states: list[tuple[bool, int | None, int]] = []
+            win.audio.playback_changed.connect(
+                lambda playing, it: seen_states.append((playing, it["id"] if it else None, win.audio.queue_index))
+            )
+            assert win.audio.start_radio(clean_feed, 0)
+            assert win.audio.play_next()
+            assert (True, clean_feed[1]["id"], 1) in seen_states, f"queue_index lagged behind playback_changed: {seen_states}"
+            assert win.audio.play_prev()
+            assert (True, clean_feed[0]["id"], 0) in seen_states, seen_states
+            win.audio.stop()
+
+            # 5. Corrupt clip in Radio queue emits playback_error and auto-skips to the next valid clip
+            full_feed = svc.get_audio_radio_feed()
+            assert [x["id"] for x in full_feed] == [au_new["id"], au_bad["id"], au_old["id"]]
+            errors: list[str] = []
+            discovered: list[tuple[int, int]] = []
+            win.audio.playback_error.connect(lambda msg, _it: errors.append(msg))
+            win.audio.duration_discovered.connect(lambda aid, d: discovered.append((aid, d)))
+
+            assert win.audio.start_radio(full_feed, 1)  # start directly on corrupt clip
+            loop = QEventLoop()
+            QTimer.singleShot(900, loop.quit)
+            loop.exec()
+            assert errors, "Corrupt clip must emit playback_error"
+            assert win.audio.current_item is not None and win.audio.current_item["id"] == au_old["id"], (
+                f"Radio must auto-skip corrupt clip to next valid clip, got {win.audio.current_item}"
+            )
+            # Wait for au_old to finish and verify end-of-queue + duration discovery
+            loop2 = QEventLoop()
+            QTimer.singleShot(600, loop2.quit)
+            loop2.exec()
+            assert win.audio.finished_queue and not win.audio.is_playing
+            assert any(aid == au_old["id"] and dur > 0 for aid, dur in discovered), discovered
+            # Pressing Play on Radio bar after end-of-queue restarts cleanly from track 0 (newest)
+            win._on_radio_play_pause()
+            app.processEvents()
+            assert win.audio.is_playing and win.audio.queue_index == 0 and win.audio.current_item["id"] == au_new["id"]
+
+            # 6. Deleting the currently playing clip in Radio advances smoothly instead of showing radio_empty
+            win.audio.remove_matching_items(audio_id=au_new["id"])
+            app.processEvents()
+            assert win.audio.is_playing and win.audio.current_item is not None
+            assert win.audio.current_item["id"] != au_new["id"]
+            assert win.btn_radio_track.text() != win.i18n.t("radio_empty")
+            win.audio.stop()
+
+            # 7. Single-clip playback syncs queue & enriches metadata so Next/Prev work relative to that clip
+            win._on_play_single_clip(au_old)
+            app.processEvents()
+            assert win.audio.queue_index == len(win.audio.queue) - 1
+            assert win.audio.current_item is not None and win.audio.current_item.get("note_excerpt")
+            assert win.audio.play_prev()
+
+            # 8. Seek, Volume & Mute controls + Open Tabs persistence across restart
+            win.audio.seek(100)
+            assert win.audio.position_ms == 100
+            win.audio.set_volume(0.5)
+            assert abs(win.audio.volume - 0.5) < 1e-6 and win.slider_radio_vol.value() == 50
+            win.audio.toggle_mute()
+            assert win.audio.is_muted and win.btn_radio_mute.text() == "🔇"
+            win.audio.toggle_mute()
+            assert not win.audio.is_muted and win.btn_radio_mute.text() == "🔊"
+
+            # Open multiple tabs (Home, Section with filter, Note) -> close -> restore cleanly on new window
+            win.go_home()
+            win.new_tab("section", sec_id, switch=True)
+            win.set_note_type_filters(["simple"])
+            win.new_tab("note", n2["id"], switch=True)
+            win.switch_to_tab(1)  # stay active on the filtered Section tab
+            app.processEvents()
+            assert len(win._open_items) == 3 and win._active_tab_idx == 1
+            win.close()
+            app.processEvents()
+
+            win_restored = NotebookMessengerWindow(svc, lang="ar", theme="light", scheme="emerald")
+            win_restored.show()
+            app.processEvents()
+            assert len(win_restored._open_items) == 3, f"Expected 3 restored tabs, got {win_restored._open_items}"
+            assert win_restored._active_tab_idx == 1
+            assert win_restored.current_view == "section" and win_restored.current_section_id == sec_id
+            assert win_restored.selected_note_types == {"simple"}
+            assert [t["kind"] for t in win_restored._open_items] == ["forum", "section", "note"]
+            win_restored.close()
+            app.processEvents()
+
+            # 9. Voice recording denoising (DC offset + 50/60Hz hum + background static reduction) & PCM converters
+            import array as _array
+            import math as _math
+            import random as _random
+            import struct as _struct
+            import wave as _wave
+            from notebook_app.services.audio_service import _pcm_bytes_to_mono_int16, clean_recorded_wav
+
+            sr = 24000
+            rng = _random.Random(42)
+            noisy = _array.array("h")
+            # 0.4s background static/hum + 0.4s speech tone + 0.4s background static/hum
+            for i in range(int(sr * 1.2)):
+                t = i / float(sr)
+                hum = 900.0 * _math.sin(2.0 * _math.pi * 50.0 * t)
+                hiss = rng.uniform(-650.0, 650.0)
+                dc = 1200.0
+                voice = 11000.0 * _math.sin(2.0 * _math.pi * 440.0 * t) if 0.4 <= t <= 0.8 else 0.0
+                sample = max(-32767, min(32767, int(round(dc + hum + hiss + voice))))
+                noisy.append(sample)
+            noisy_path = tmp_dir / "noisy_voice.wav"
+            with _wave.open(str(noisy_path), "wb") as wf:
+                wf.setnchannels(1)
+                wf.setsampwidth(2)
+                wf.setframerate(sr)
+                wf.writeframes(noisy.tobytes())
+
+            def _rms(seg) -> float:
+                return _math.sqrt(sum(v * v for v in seg) / float(max(1, len(seg))))
+
+            before_quiet = _rms(noisy[: int(sr * 0.35)])
+            assert clean_recorded_wav(noisy_path)
+            with _wave.open(str(noisy_path), "rb") as wf:
+                assert wf.getnchannels() == 1 and wf.getsampwidth() == 2 and wf.getframerate() == sr
+                cleaned = _array.array("h")
+                cleaned.frombytes(wf.readframes(wf.getnframes()))
+            assert len(cleaned) == len(noisy)
+            assert abs(sum(cleaned) / float(len(cleaned))) < 40.0, "DC offset must be removed"
+            after_quiet = _rms(cleaned[int(sr * 0.05) : int(sr * 0.32)])
+            after_speech = _rms(cleaned[int(sr * 0.45) : int(sr * 0.75)])
+            assert after_quiet < before_quiet * 0.45, f"Quiet static floor not reduced enough: {before_quiet:.1f} -> {after_quiet:.1f}"
+            assert after_speech > after_quiet * 10.0, f"Speech SNR too low: speech={after_speech:.1f}, quiet={after_quiet:.1f}"
+
+            # PCM format converters (float32 stereo & int32 mono)
+            f32_stereo = _struct.pack("<4f", 0.5, 0.5, -0.5, -0.5)
+            conv_f32 = _pcm_bytes_to_mono_int16(f32_stereo, channels=2, sample_format="float32")
+            assert len(conv_f32) == 2 and abs(conv_f32[0] - 16384) <= 2 and abs(conv_f32[1] + 16384) <= 2
+            i32_mono = _struct.pack("<2i", 16384 << 16, -(16384 << 16))
+            conv_i32 = _pcm_bytes_to_mono_int16(i32_mono, channels=1, sample_format="int32")
+            assert list(conv_i32) == [16384, -16384]
+
+            print("[PASS] 12. Radio Reliability, Corrupt-Clip Recovery, Voice Denoising & Silent FFmpeg Startup")
+        finally:
+            db.dispose()
+
+
 if __name__ == "__main__":
     test_domain_and_all_v117_features()
     test_ui_and_calendar_views()
@@ -686,4 +1617,8 @@ if __name__ == "__main__":
     test_calendar_week_and_two_week_grid()
     test_splash_screen_bootstrap_and_release_version()
     test_v127_specialized_notes_currency_units_and_engineering()
-    print("ALL_130_GOLD_TESTS_PASSED")
+    test_window_pattern_single_line_chips_and_home_breadcrumb()
+    test_v140_taskbar_favorites_search_copy_comments_and_audio()
+    test_bugfix_regressions()
+    test_radio_reliability_and_ffmpeg_log_suppression()
+    print("ALL_140_GOLD_TESTS_PASSED")

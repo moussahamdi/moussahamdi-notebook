@@ -80,3 +80,41 @@ class CompoundNoteLink(Base):
     target_note_id: Mapped[int] = mapped_column(Integer, ForeignKey("notes.id", ondelete="CASCADE"), nullable=False)
     relation_label: Mapped[str] = mapped_column(String(80), default="related")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class FavoriteList(Base):
+    __tablename__ = "favorite_lists"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    parent_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("favorite_lists.id", ondelete="CASCADE"), nullable=True
+    )
+    node_kind: Mapped[str] = mapped_column(String(16), default="page")  # "folder" | "page"
+    name: Mapped[str] = mapped_column(String(140), nullable=False)
+    icon: Mapped[str] = mapped_column(String(16), default="📄")
+    description: Mapped[str] = mapped_column(Text, default="")
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
+
+
+class FavoriteListItem(Base):
+    __tablename__ = "favorite_list_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    list_id: Mapped[int] = mapped_column(Integer, ForeignKey("favorite_lists.id", ondelete="CASCADE"), nullable=False)
+    note_id: Mapped[int] = mapped_column(Integer, ForeignKey("notes.id", ondelete="CASCADE"), nullable=False)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class AudioAttachment(Base):
+    __tablename__ = "audio_attachments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    note_id: Mapped[int] = mapped_column(Integer, ForeignKey("notes.id", ondelete="CASCADE"), nullable=False)
+    comment_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("note_comments.id", ondelete="CASCADE"), nullable=True)
+    filename: Mapped[str] = mapped_column(String(260), nullable=False)
+    title: Mapped[str] = mapped_column(String(200), default="")
+    duration_ms: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

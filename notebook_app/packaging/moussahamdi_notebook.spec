@@ -1,6 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
 """
-Unified Cross-Platform PyInstaller Spec for MOUSSAHAMDI Notebook 1.3.0 Gold
+Unified Cross-Platform PyInstaller Spec for MOUSSAHAMDI Notebook 1.5.0 Gold
 Supports Windows (.exe), Linux (ELF), and macOS (.app bundle).
 """
 
@@ -18,6 +18,8 @@ datas = [
     (str(APP_DIR / "assets" / "icon.png"), "notebook_app/assets"),
     (str(APP_DIR / "assets" / "icon.ico"), "notebook_app/assets"),
     (str(APP_DIR / "assets" / "icon.svg"), "notebook_app/assets"),
+    (str(APP_DIR / "assets" / "splash_cover.png"), "notebook_app/assets"),
+    (str(APP_DIR / "assets" / "brand_wordmark.png"), "notebook_app/assets"),
     (str(REPO_ROOT / "LICENSE.txt"), "."),
 ]
 
@@ -37,6 +39,7 @@ hiddenimports = [
     "notebook_app.models.compound_models",
     "notebook_app.models.specialized_models",
     "notebook_app.services",
+    "notebook_app.services.audio_service",
     "notebook_app.services.currency_service",
     "notebook_app.services.note_service",
     "notebook_app.services.unit_service",
@@ -56,10 +59,13 @@ hiddenimports = [
     "notebook_app.ui.dialogs.map_picker_dialog",
     "notebook_app.ui.dialogs.note_dialog",
     "notebook_app.ui.dialogs.search_dialog",
+    "notebook_app.ui.dialogs.statistics_dialog",
     "notebook_app.ui.dialogs.unit_converter_dialog",
     "notebook_app.ui.views",
     "notebook_app.ui.views.main_window",
 ]
+if sys.platform.startswith("linux"):
+    hiddenimports.append("PySide6.QtDBus")
 
 excludes = [
     "PySide6.QtWebEngineCore",
@@ -70,7 +76,6 @@ excludes = [
     "PySide6.Qt3DInput",
     "PySide6.Qt3DLogic",
     "PySide6.Qt3DExtras",
-    "PySide6.QtMultimedia",
     "PySide6.QtMultimediaWidgets",
     "PySide6.QtQuick",
     "PySide6.QtQuickWidgets",
@@ -158,13 +163,14 @@ if is_mac:
         name="MOUSSAHAMDI Notebook.app",
         icon=icon_file,
         bundle_identifier="com.moussahamdi.notebook",
-        version="1.3.0",
+        version="1.5.0",
         info_plist={
             "CFBundleDisplayName": "MOUSSAHAMDI Notebook",
             "CFBundleName": "MOUSSAHAMDI Notebook",
-            "CFBundleShortVersionString": "1.3.0",
-            "CFBundleVersion": "1.3.0 Gold",
+            "CFBundleShortVersionString": "1.5.0",
+            "CFBundleVersion": "1.5.0 Gold",
             "NSHumanReadableCopyright": "Copyright (c) Moussa Hamdi — www.moussahamdi.com",
             "NSHighResolutionCapable": True,
+            "NSMicrophoneUsageDescription": "MOUSSAHAMDI Notebook uses the microphone to record voice notes and voice comments.",
         },
     )

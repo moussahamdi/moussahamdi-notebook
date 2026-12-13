@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import ctypes
 import os
+import shutil
 import sys
 import tempfile
 from dataclasses import dataclass
@@ -19,6 +20,7 @@ from notebook_app import __app_name__, __domain__, __full_title__, __organizatio
 from notebook_app.core.database import DatabaseManager
 from notebook_app.core.i18n import I18n
 from notebook_app.core.theme import configure_linux_emoji_fontconfig, normalize_scheme
+from notebook_app.services.audio_service import configure_qt_multimedia_logging
 from notebook_app.services.note_service import NoteService
 from notebook_app.ui.components.splash_screen import DEFAULT_FADE_MS, DEFAULT_MIN_VISIBLE_MS, NotebookSplashScreen
 from notebook_app.ui.components.title_bar import load_app_icon
@@ -39,6 +41,7 @@ class Session:
     service: NoteService
     window: "NotebookMessengerWindow"
     splash: NotebookSplashScreen | None = None
+    demo_dir: Path | None = None
 
     def reveal(self, min_visible_ms: int = DEFAULT_MIN_VISIBLE_MS, fade_ms: int = DEFAULT_FADE_MS) -> None:
         if self.splash is not None:
@@ -93,8 +96,10 @@ def splash_enabled(args: argparse.Namespace) -> bool:
 
 def bootstrap(args: argparse.Namespace) -> Session:
     """Open the database, show the splash, build the main window (not yet visible)."""
+    demo_dir: Path | None = None
     if getattr(args, "demo", False) and not args.db:
-        args.db = str(Path(tempfile.mkdtemp(prefix="nb_demo_")) / "demo.db")
+        demo_dir = Path(tempfile.mkdtemp(prefix="nb_demo_"))
+        args.db = str(demo_dir / "demo.db")
     db = DatabaseManager(args.db)
     svc = NoteService(db)
 
@@ -128,7 +133,7 @@ def bootstrap(args: argparse.Namespace) -> Session:
     win = NotebookMessengerWindow(svc, lang=args.lang, theme=args.theme, scheme=args.scheme)
     if splash is not None:
         splash.set_progress(94)
-    return Session(db=db, service=svc, window=win, splash=splash)
+    return Session(db=db, service=svc, window=win, splash=splash, demo_dir=demo_dir)
 
 
 def seed_demo_data(svc: NoteService) -> None:
@@ -198,6 +203,7 @@ def main(argv: list[str] | None = None) -> int:
 
     _configure_windows_app_id()
     configure_linux_emoji_fontconfig()
+    configure_qt_multimedia_logging()
 
     app = QApplication.instance() or QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(True)
@@ -225,14 +231,19 @@ def main(argv: list[str] | None = None) -> int:
     session.window.closed.connect(_on_main_window_closed)
     session.reveal()
     if args.smoke_test:
-        QTimer.singleShot(3600, app.quit)  # splash (1.5s) + a short look at the window
+        QTimer.singleShot(3600, session.window.close)  # splash (1.5s) + a short look at the window
     rc = app.exec()
+    if session.window.isVisible():
+        session.window.close()
     QThreadPool.globalInstance().clear()
+    QThreadPool.globalInstance().waitForDone(3000)
     if session.splash is not None and not session.splash.is_closed:
         session.splash._finalize()
     session.window.deleteLater()
     app.sendPostedEvents(None, QEvent.DeferredDelete)
     session.db.dispose()
+    if session.demo_dir is not None:
+        shutil.rmtree(session.demo_dir, ignore_errors=True)
     if args.smoke_test and rc == 0:
         print("SMOKE_TEST_OK")
     return rc

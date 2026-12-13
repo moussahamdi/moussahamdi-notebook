@@ -67,8 +67,8 @@ class GoogleImageTile(QFrame):
 
         # Strictly show up to 5 words of the user-written image description underneath the thumbnail
         raw_desc = (
-            str(image_row.get("short_caption") or "").strip()
-            or str(image_row.get("caption") or "").strip()
+            str(image_row.get("caption") or "").strip()
+            or str(image_row.get("display_caption") or "").strip()
             or str(image_row.get("descriptor_summary") or "").strip()
             or str(image_row.get("filename") or "")
         )
@@ -269,7 +269,7 @@ class SearchEngineDialog(QDialog):
         super().resizeEvent(event)
         if getattr(self, "search_mode", "text") == "images" and hasattr(self, "_grid_cols_used"):
             if self._grid_columns() != self._grid_cols_used and self._results_cache:
-                QTimer.singleShot(0, self.run_search)
+                QTimer.singleShot(0, self, self.run_search)
 
     def set_mode(self, mode: str) -> None:
         self.search_mode = "images" if mode == "images" else "text"

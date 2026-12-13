@@ -235,7 +235,39 @@ class CalendarDialog(QDialog):
     def _month_label(self, month: int) -> str:
         if self.i18n.is_rtl and 1 <= month <= 12:
             return _AR_MONTHS[month]
-        return calendar.month_name[month]
+        if 1 <= month <= 12:
+            if self.i18n.lang != "en":
+                loc_name = QLocale(self.i18n.lang).monthName(month, QLocale.LongFormat)
+                if loc_name:
+                    return loc_name
+            return calendar.month_name[month]
+        return ""
+
+    @staticmethod
+    def _appt_dates_in_range(row: dict[str, Any], range_start: date, range_end: date) -> list[date]:
+        ad = row.get("appointment_data") or {}
+        s_raw = str(ad.get("start_date") or str(ad.get("start_at") or "")[:10])
+        e_raw = str(ad.get("end_at") or "")[:10] or s_raw
+        try:
+            sd = date.fromisoformat(s_raw[:10])
+        except ValueError:
+            return []
+        try:
+            ed = date.fromisoformat(e_raw[:10])
+        except ValueError:
+            ed = sd
+        if ed < sd:
+            ed = sd
+        lo = max(range_start, sd)
+        hi = min(range_end, ed)
+        if hi < lo:
+            return []
+        days: list[date] = []
+        cur = lo
+        while cur <= hi:
+            days.append(cur)
+            cur += timedelta(days=1)
+        return days
 
     def _weekday_headers(self) -> tuple[str, ...]:
         return _AR_WEEKDAYS_SHORT if self.i18n.is_rtl else _EN_WEEKDAYS_SHORT
@@ -273,17 +305,14 @@ class CalendarDialog(QDialog):
 
         by_day: dict[str, list[dict[str, Any]]] = {}
         by_month: dict[int, list[dict[str, Any]]] = {m: [] for m in range(1, 13)}
+        yr_start, yr_end = date(d.year, 1, 1), date(d.year, 12, 31)
         for r in appts:
-            sd = str((r.get("appointment_data") or {}).get("start_date") or "")
-            if sd:
-                by_day.setdefault(sd, []).append(r)
-            if len(sd) >= 7:
-                try:
-                    m_num = int(sd[5:7])
-                    if 1 <= m_num <= 12:
-                        by_month[m_num].append(r)
-                except ValueError:
-                    pass
+            months_seen: set[int] = set()
+            for day_item in self._appt_dates_in_range(r, yr_start, yr_end):
+                by_day.setdefault(day_item.isoformat(), []).append(r)
+                if day_item.month not in months_seen:
+                    months_seen.add(day_item.month)
+                    by_month[day_item.month].append(r)
 
         today_d = datetime.now(timezone.utc).date()
         cal = calendar.Calendar(firstweekday=5)
@@ -369,19 +398,18 @@ class CalendarDialog(QDialog):
         self.set_view_mode("day")
 
     def _render_month_view(self, d: date) -> None:
-        last_day = calendar.monthrange(d.year, d.month)[1]
         self.period_lbl.setText(bidi_text(f"📅 {self._month_label(d.month)} {d.year}"))
-        s_dt, e_dt = self._day_range_utc(date(d.year, d.month, 1), date(d.year, d.month, last_day))
+        cal = calendar.Calendar(firstweekday=5)
+        weeks = cal.monthdatescalendar(d.year, d.month)
+        grid_start, grid_end = weeks[0][0], weeks[-1][-1]
+        s_dt, e_dt = self._day_range_utc(grid_start, grid_end)
         appts = self.service.list_appointments_in_range(s_dt, e_dt)
         self._appts_cache = appts
 
         by_day: dict[str, list[dict[str, Any]]] = {}
         for r in appts:
-            sd = str((r.get("appointment_data") or {}).get("start_date") or "")
-            by_day.setdefault(sd, []).append(r)
-
-        cal = calendar.Calendar(firstweekday=5)
-        weeks = cal.monthdatescalendar(d.year, d.month)
+            for day_item in self._appt_dates_in_range(r, grid_start, grid_end):
+                by_day.setdefault(day_item.isoformat(), []).append(r)
 
         host = QWidget()
         grid = QGridLayout(host)
@@ -466,8 +494,8 @@ class CalendarDialog(QDialog):
 
         by_day: dict[str, list[dict[str, Any]]] = {}
         for r in appts:
-            sd = str((r.get("appointment_data") or {}).get("start_date") or "")
-            by_day.setdefault(sd, []).append(r)
+            for day_item in self._appt_dates_in_range(r, start_d, end_d):
+                by_day.setdefault(day_item.isoformat(), []).append(r)
         for lst in by_day.values():  # all-day first, then by start time
             lst.sort(key=lambda r: (
                 not (r.get("appointment_data") or {}).get("is_all_day"),
@@ -544,7 +572,7 @@ class CalendarDialog(QDialog):
         self._render_multi_day_grid(d, num_days=7)
 
     def _render_day_view(self, d: date) -> None:
-        self.period_lbl.setText(bidi_text(f"📅 {d.strftime('%A')} — {d.isoformat()}"))
+        self.period_lbl.setText(bidi_text(f"📅 {self._weekday_full_name(d)} — {d.isoformat()}"))
         s_dt, e_dt = self._day_range_utc(d, d)
         appts = self.service.list_appointments_in_range(s_dt, e_dt)
         self._appts_cache = appts
@@ -594,17 +622,22 @@ class CalendarDialog(QDialog):
             self._v.addWidget(card)
 
     def _render_hours_view(self, d: date) -> None:
-        self.period_lbl.setText(bidi_text(f"🕒 {d.strftime('%A')} — {d.isoformat()} (00:00 – 23:00)"))
+        self.period_lbl.setText(bidi_text(f"🕒 {self._weekday_full_name(d)} — {d.isoformat()} (00:00 – 23:00)"))
         s_dt, e_dt = self._day_range_utc(d, d)
         appts = self.service.list_appointments_in_range(s_dt, e_dt)
         self._appts_cache = appts
 
         by_hour: dict[int, list[dict[str, Any]]] = {h: [] for h in range(24)}
         all_day_list: list[dict[str, Any]] = []
+        d_iso = d.isoformat()
         for r in appts:
             ad = r.get("appointment_data") or {}
-            if ad.get("is_all_day"):
+            s_day = str(ad.get("start_date") or str(ad.get("start_at") or "")[:10])
+            e_day = str(ad.get("end_at") or "")[:10] or s_day
+            if ad.get("is_all_day") or (s_day < d_iso < e_day):
                 all_day_list.append(r)
+            elif s_day < d_iso:
+                by_hour[0].append(r)
             else:
                 st_t = str(ad.get("start_time") or "00:00")
                 try:

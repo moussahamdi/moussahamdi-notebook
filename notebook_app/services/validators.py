@@ -8,6 +8,7 @@ import re
 import statistics
 from datetime import datetime, timezone
 from typing import Any
+from urllib.parse import urlsplit
 
 from notebook_app.services.unit_service import TEMPERATURE_UNITS, UNIT_FACTORS, UnitService
 from notebook_app.services.weather_service import WeatherService, assess_water_suitability, fetch_weather_for_coords
@@ -65,6 +66,16 @@ COVER_PRESETS: dict[str, tuple[str, str, str]] = {
     "terracotta_dunes": ("#7A270B", "#B03E17", "#F59868"),
     "royal_night": ("#351F7D", "#5B3BC4", "#B0A2FA"),
 }
+
+WINDOW_PATTERNS: tuple[str, ...] = (
+    "geometric",
+    "dots",
+    "grid",
+    "waves",
+    "diagonal",
+    "hexagons",
+    "none",
+)
 
 _BBCODE_RE = re.compile(r"\[/?(?:b|i|u|quote|list|code|\*)\]", flags=re.IGNORECASE)
 
@@ -127,17 +138,29 @@ def validate_note_body(body: str, note_type: str = "simple") -> str:
 
 def normalize_bookmark_url(raw_url: str) -> str:
     u = (raw_url or "").strip()
-    if not u:
+    if not u or any(ch.isspace() for ch in u):
         return ""
-    if not re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", u):
+    if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", u):
+        parsed = urlsplit(u)
+        if parsed.scheme.lower() not in ("http", "https"):
+            return ""
+    else:
         u = "https://" + u
+        parsed = urlsplit(u)
+    host = (parsed.hostname or "").strip()
+    if not host or not host.strip("."):
+        return ""
+    if host.lower() != "localhost" and "." not in host:
+        return ""
+    if host.startswith(".") or host.endswith(".") or ".." in host:
+        return ""
     return u
 
 
 def validate_bookmark_payload(bookmark_data: dict[str, Any] | None) -> dict[str, str]:
     data = bookmark_data or {}
     url = normalize_bookmark_url(str(data.get("url") or ""))
-    if not url or "." not in url.split("://", 1)[-1]:
+    if not url:
         raise ValueError("BOOKMARK_URL_REQUIRED")
     return {
         "url": url,
@@ -230,7 +253,7 @@ def validate_location_payload(location_data: dict[str, Any] | None) -> dict[str,
             lng = float(p["longitude"])
         except (KeyError, TypeError, ValueError):
             continue
-        if -90.0 <= lat <= 90.0 and -180.0 <= lng <= 180.0:
+        if math.isfinite(lat) and math.isfinite(lng) and -90.0 <= lat <= 90.0 and -180.0 <= lng <= 180.0:
             clean_pts.append({"latitude": round(lat, 6), "longitude": round(lng, 6), "label": str(p.get("label") or "").strip()})
 
     if gtype == "point" and len(clean_pts) < 1:
@@ -240,8 +263,7 @@ def validate_location_payload(location_data: dict[str, Any] | None) -> dict[str,
     if gtype == "polygon" and len(clean_pts) < 3:
         raise ValueError("LOCATION_NEEDS_3_POINTS")
 
-    cid = data.get("contact_note_id")
-    clean_cid = int(cid) if cid not in (None, "", 0, "0") else None
+    clean_cid = _safe_opt_int(data.get("contact_note_id"))
     return {
         "geometry_type": gtype,
         "address_text": str(data.get("address_text") or "").strip(),
@@ -254,13 +276,13 @@ def validate_location_payload(location_data: dict[str, Any] | None) -> dict[str,
 
 def _dms_to_decimal(deg: float, mins: float, secs: float, hemi: str) -> float:
     val = abs(deg) + (abs(mins) / 60.0) + (abs(secs) / 3600.0)
-    if hemi.strip().upper() in ("S", "W", "ج", "جنوب", "غ", "غرب"):
+    if deg < 0 or hemi.strip().upper() in ("S", "W", "ج", "جنوب", "غ", "غرب"):
         val = -val
     return val
 
 
 def _valid_lat_lng(lat: float, lng: float) -> bool:
-    return -90.0 <= lat <= 90.0 and -180.0 <= lng <= 180.0
+    return math.isfinite(lat) and math.isfinite(lng) and -90.0 <= lat <= 90.0 and -180.0 <= lng <= 180.0
 
 
 def parse_copied_coordinates(raw_text: str) -> list[dict[str, Any]]:
@@ -317,16 +339,20 @@ def parse_copied_coordinates(raw_text: str) -> list[dict[str, Any]]:
     osm_hash = re.search(r"#map=\d+(?:\.\d+)?/([-+]?\d+\.\d+)/([-+]?\d+\.\d+)", text)
     if osm_hash:
         _add(float(osm_hash.group(1)), float(osm_hash.group(2)))
-        return results
-    osm_q = re.search(r"mlat=([-+]?\d+\.\d+).*?mlon=([-+]?\d+\.\d+)", text)
-    if osm_q:
-        _add(float(osm_q.group(1)), float(osm_q.group(2)))
-        return results
+        if results:
+            return results
+    osm_lat = re.search(r"[?&]mlat=([-+]?\d+\.\d+)", text)
+    osm_lon = re.search(r"[?&]mlon=([-+]?\d+\.\d+)", text)
+    if osm_lat and osm_lon:
+        _add(float(osm_lat.group(1)), float(osm_lon.group(1)))
+        if results:
+            return results
 
     bing_m = re.search(r"[?&]cp=([-+]?\d+\.\d+)~([-+]?\d+\.\d+)", text)
     if bing_m:
         _add(float(bing_m.group(1)), float(bing_m.group(2)))
-        return results
+        if results:
+            return results
 
     url_pairs = re.findall(r"(?:@|[?&](?:q|ll|sll|center)=|geo:)([-+]?\d+\.\d+)\s*,\s*([-+]?\d+\.\d+)", text, flags=re.IGNORECASE)
     if url_pairs:
@@ -347,11 +373,11 @@ def parse_copied_coordinates(raw_text: str) -> list[dict[str, Any]]:
         if results:
             return results
 
-    dir_dec = re.findall(r"([-+]?\d{1,3}(?:\.\d+)?)\s*[°º]?\s*([NSEWnsew]|شمال|جنوب|شرق|غرب|[شجغ])\b", text)
+    dir_dec = re.findall(r"([-+]?\d{1,3}(?:\.\d+\s*[°º]?|[°º]))\s*([NSEWnsew]|شمال|جنوب|شرق|غرب|[شجغ])\b", text)
     if len(dir_dec) >= 2:
         for i in range(0, len(dir_dec) - 1, 2):
-            v1 = _dms_to_decimal(float(dir_dec[i][0]), 0.0, 0.0, dir_dec[i][1])
-            v2 = _dms_to_decimal(float(dir_dec[i + 1][0]), 0.0, 0.0, dir_dec[i + 1][1])
+            v1 = _dms_to_decimal(float(dir_dec[i][0].rstrip("°º ")), 0.0, 0.0, dir_dec[i][1])
+            v2 = _dms_to_decimal(float(dir_dec[i + 1][0].rstrip("°º ")), 0.0, 0.0, dir_dec[i + 1][1])
             _add(v2, v1) if dir_dec[i][1].upper() in ("E", "W", "شرق", "غرب", "غ") else _add(v1, v2)
         if results:
             return results
@@ -406,11 +432,9 @@ def _to_minutes(val: float, unit: str) -> float:
 
 
 def format_offset_minutes(total_mins: float) -> str:
-    m = max(0.0, float(total_mins))
-    days = int(m // 1440)
-    rem = m - days * 1440
-    hours = int(rem // 60)
-    mins = int(round(rem - hours * 60))
+    total = int(round(max(0.0, float(total_mins))))
+    days, rem = divmod(total, 1440)
+    hours, mins = divmod(rem, 60)
     parts: list[str] = []
     if days:
         parts.append(f"{days}d")
@@ -432,14 +456,8 @@ def validate_procedure_payload(procedure_data: dict[str, Any] | None) -> dict[st
         name = str(raw_i.get("name") or "").strip()
         if not name:
             continue
-        try:
-            qty = max(0.0, float(raw_i.get("quantity") or 0.0))
-        except (TypeError, ValueError):
-            qty = 0.0
-        try:
-            parts = max(1, int(raw_i.get("split_parts") or 1))
-        except (TypeError, ValueError):
-            parts = 1
+        qty = max(0.0, _safe_float(raw_i.get("quantity"), 0.0))
+        parts = max(1, _safe_opt_int(raw_i.get("split_parts")) or 1)
         clean_ings.append({
             "name": name,
             "quantity": qty,
@@ -453,10 +471,7 @@ def validate_procedure_payload(procedure_data: dict[str, Any] | None) -> dict[st
         instr = str(raw_s.get("instruction") or "").strip()
         if not instr:
             continue
-        try:
-            dval = max(0.0, float(raw_s.get("duration_value") or 0.0))
-        except (TypeError, ValueError):
-            dval = 0.0
+        dval = max(0.0, _safe_float(raw_s.get("duration_value"), 0.0))
         dunit = str(raw_s.get("duration_unit") or "minutes").strip().lower()
         if dunit not in SUPPORTED_DURATION_UNITS:
             dunit = "minutes"
@@ -467,7 +482,7 @@ def validate_procedure_payload(procedure_data: dict[str, Any] | None) -> dict[st
 
     return {
         "domain": domain,
-        "default_splits": max(1, int(data.get("default_splits") or 1)),
+        "default_splits": max(1, _safe_opt_int(data.get("default_splits")) or 1),
         "summary_notes": str(data.get("summary_notes") or "").strip(),
         "ingredients": clean_ings,
         "steps": clean_steps,
@@ -476,15 +491,19 @@ def validate_procedure_payload(procedure_data: dict[str, Any] | None) -> dict[st
 
 def _parse_iso_dt(raw: Any) -> datetime:
     if isinstance(raw, datetime):
-        return raw if raw.tzinfo is not None else raw.replace(tzinfo=timezone.utc)
+        dt = raw if raw.tzinfo is not None else raw.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
     s = str(raw or "").strip()
     if not s:
         raise ValueError("APPOINTMENT_DATETIME_REQUIRED")
-    s_norm = s.replace(" ", "T")
+    s_norm = re.sub(r"\s+([+-]\d{2}:?\d{2}|Z)$", r"\1", s)
+    s_norm = s_norm.replace(" ", "T", 1)
     if s_norm.endswith("Z"):
         s_norm = s_norm[:-1] + "+00:00"
     dt = datetime.fromisoformat(s_norm)
-    return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
 
 
 def validate_appointment_payload(appointment_data: dict[str, Any] | None) -> dict[str, Any]:
@@ -497,8 +516,7 @@ def validate_appointment_payload(appointment_data: dict[str, Any] | None) -> dic
     status = str(data.get("status") or "scheduled").strip().lower()
     if status not in SUPPORTED_APPOINTMENT_STATUSES:
         status = "scheduled"
-    linked_id = data.get("linked_note_id")
-    clean_linked = int(linked_id) if linked_id not in (None, "", 0, "0") else None
+    clean_linked = _safe_opt_int(data.get("linked_note_id"))
     return {
         "start_at": start_dt,
         "end_at": end_dt,
@@ -509,20 +527,69 @@ def validate_appointment_payload(appointment_data: dict[str, Any] | None) -> dic
     }
 
 
-
-
 def _safe_float(val: Any, default: float = 0.0) -> float:
     try:
-        return default if val in (None, "") else float(val)
+        if val in (None, ""):
+            return default
+        f = float(val)
+        return f if math.isfinite(f) else default
     except (TypeError, ValueError):
         return default
 
 
 def _safe_opt_float(val: Any) -> float | None:
     try:
-        return None if val in (None, "") else float(val)
+        if val in (None, ""):
+            return None
+        f = float(val)
+        return f if math.isfinite(f) else None
     except (TypeError, ValueError):
         return None
+
+
+def _safe_opt_int(val: Any) -> int | None:
+    if val in (None, "", 0, "0"):
+        return None
+    try:
+        iv = int(val)
+        return iv if iv > 0 else None
+    except (TypeError, ValueError):
+        return None
+
+
+def validate_contact_payload(contact_data: dict[str, Any] | None) -> dict[str, Any]:
+    data = contact_data or {}
+    raw_lat = data.get("latitude")
+    raw_lng = data.get("longitude")
+    lat = _safe_opt_float(raw_lat) if str(raw_lat or "").strip() else None
+    lng = _safe_opt_float(raw_lng) if str(raw_lng or "").strip() else None
+    if str(raw_lat or "").strip() and (lat is None or not (-90.0 <= lat <= 90.0)):
+        raise ValueError("INVALID_CONTACT_COORDINATES")
+    if str(raw_lng or "").strip() and (lng is None or not (-180.0 <= lng <= 180.0)):
+        raise ValueError("INVALID_CONTACT_COORDINATES")
+    clean_phones = []
+    for ph in data.get("phones") or []:
+        num = str(ph.get("phone_number") or "").strip()
+        if num:
+            clean_phones.append({"label": str(ph.get("label") or "Mobile").strip() or "Mobile", "phone_number": num})
+    clean_sites = []
+    for ws in data.get("websites") or []:
+        raw_u = str(ws.get("url") or "").strip()
+        if raw_u:
+            clean_u = normalize_bookmark_url(raw_u)
+            if clean_u:
+                clean_sites.append({"label": str(ws.get("label") or "Website").strip() or "Website", "url": clean_u})
+    return {
+        "full_name": str(data.get("full_name") or "").strip(),
+        "email": str(data.get("email") or "").strip(),
+        "home_address": str(data.get("home_address") or "").strip(),
+        "work_address": str(data.get("work_address") or "").strip(),
+        "latitude": lat,
+        "longitude": lng,
+        "notes": str(data.get("notes") or "").strip(),
+        "phones": clean_phones,
+        "websites": clean_sites,
+    }
 
 
 def validate_meter_payload(meter_data: dict[str, Any] | None) -> dict[str, Any]:
@@ -549,23 +616,32 @@ def validate_meter_payload(meter_data: dict[str, Any] | None) -> dict[str, Any]:
 def compute_meter_metrics(readings: list[dict[str, Any]], unit_price: float = 0.0) -> dict[str, Any]:
     if not readings:
         return {"readings_with_delta": [], "total_consumption": 0.0, "avg_daily": 0.0, "estimated_cost": 0.0}
-    enriched, total_cons, total_days, prev_val, prev_dt = [], 0.0, 0, None, None
-    for r in readings:
-        v = float(r["value"])
-        d_str = str(r.get("reading_date") or "")
-        cur_dt = None
+
+    def _parse_d(r: dict[str, Any]) -> datetime | None:
+        d_str = str(r.get("reading_date") or "").strip()
         if len(d_str) >= 10:
             try:
-                cur_dt = datetime.fromisoformat(d_str[:10])
+                return datetime.fromisoformat(d_str[:10])
             except ValueError:
-                cur_dt = None
+                return None
+        return None
+
+    ordered = sorted(
+        enumerate(readings),
+        key=lambda item: (0, _parse_d(item[1]), item[0]) if _parse_d(item[1]) is not None else (1, datetime.min, item[0]),
+    )
+    enriched, total_cons, total_days, prev_val, prev_dt = [], 0.0, 0, None, None
+    for _, r in ordered:
+        v = _safe_float(r.get("value"), 0.0)
+        cur_dt = _parse_d(r)
         delta = round(v - prev_val, 3) if prev_val is not None else 0.0
         if prev_val is not None and delta > 0:
             total_cons += delta
         days_gap = 0
         if prev_dt is not None and cur_dt is not None and cur_dt > prev_dt:
             days_gap = (cur_dt - prev_dt).days
-            total_days += days_gap
+            if delta > 0:
+                total_days += days_gap
         enriched.append({**r, "delta": delta, "days_gap": days_gap, "cost": round(max(0.0, delta) * unit_price, 2)})
         prev_val = v
         if cur_dt is not None:
@@ -603,8 +679,7 @@ def validate_comparison_payload(comparison_data: dict[str, Any] | None) -> dict[
     clean_items = []
     for it in data.get("items") or []:
         name = str(it.get("name") or "").strip()
-        pid = it.get("product_note_id")
-        clean_pid = int(pid) if pid not in (None, "", 0, "0") else None
+        clean_pid = _safe_opt_int(it.get("product_note_id"))
         if not name and clean_pid is None:
             continue
         clean_items.append({
@@ -621,25 +696,7 @@ def validate_comparison_payload(comparison_data: dict[str, Any] | None) -> dict[
 
 
 def _legacy_assess_water_suitability(ec: float | None, ph: float | None, tds: float | None = None) -> dict[str, str]:
-    eff_ec = ec if ec is not None else (tds / 640.0 if tds is not None else None)
-    if eff_ec is None and ph is None:
-        return {"level": "ok", "label": "—"}
-    issues, level = [], "ok"
-    if eff_ec is not None:
-        if eff_ec > 3.0:
-            level = "danger"; issues.append("High Salinity (EC > 3.0 dS/m)")
-        elif eff_ec > 0.75:
-            level = "warn"; issues.append("Moderate Salinity (0.75–3.0 dS/m)")
-        else:
-            issues.append("Low Salinity (Excellent)")
-    if ph is not None:
-        if ph < 6.0 or ph > 8.5:
-            level = "danger"; issues.append(f"pH Out of Range ({ph})")
-        elif ph < 6.5 or ph > 8.0:
-            if level == "ok":
-                level = "warn"
-            issues.append(f"pH Borderline ({ph})")
-    return {"level": level, "label": " • ".join(issues) if issues else "Suitable"}
+    return assess_water_suitability(ec, ph, tds)
 
 
 def validate_environment_payload(env_data: dict[str, Any] | None) -> dict[str, Any]:
@@ -647,7 +704,6 @@ def validate_environment_payload(env_data: dict[str, Any] | None) -> dict[str, A
     kind = str(data.get("env_kind") or "combined").strip().lower()
     if kind not in SUPPORTED_ENV_KINDS:
         kind = "combined"
-    lid = data.get("location_note_id")
     custom_list = [
         {"name": str(m.get("name") or "").strip(), "value": str(m.get("value") or "").strip(), "unit": str(m.get("unit") or "").strip(), "ref_limit": str(m.get("ref_limit") or "").strip()}
         for m in data.get("custom_metrics") or [] if str(m.get("name") or "").strip()
@@ -655,7 +711,7 @@ def validate_environment_payload(env_data: dict[str, Any] | None) -> dict[str, A
     return {
         "env_kind": kind, "measured_at": str(data.get("measured_at") or "").strip(),
         "station_or_lab": str(data.get("station_or_lab") or "").strip(),
-        "location_note_id": int(lid) if lid not in (None, "", 0, "0") else None,
+        "location_note_id": _safe_opt_int(data.get("location_note_id")),
         "weather": dict(data.get("weather") or {}), "water": dict(data.get("water") or {}),
         "soil": dict(data.get("soil") or {}), "custom_metrics": custom_list, "notes": str(data.get("notes") or "").strip(),
     }
@@ -663,21 +719,27 @@ def validate_environment_payload(env_data: dict[str, Any] | None) -> dict[str, A
 
 def validate_bio_payload(bio_data: dict[str, Any] | None) -> dict[str, Any]:
     data = bio_data or {}
-    clean_m = [
-        {
-            "name": str(m.get("name") or "").strip(), "value": _safe_opt_float(m.get("value")),
-            "value_text": str(m.get("value") if m.get("value") is not None else "").strip(),
-            "unit": str(m.get("unit") or "").strip(), "category": str(m.get("category") or "").strip(), "note": str(m.get("note") or "").strip(),
-        }
-        for m in data.get("measurements") or [] if str(m.get("name") or "").strip()
-    ]
-    _cid = lambda v: int(v) if v not in (None, "", 0, "0") else None
+    clean_m = []
+    for m in data.get("measurements") or []:
+        mname = str(m.get("name") or "").strip()
+        if not mname:
+            continue
+        raw_val = m.get("value")
+        raw_txt = raw_val if raw_val not in (None, "") else m.get("value_text")
+        clean_m.append({
+            "name": mname,
+            "value": _safe_opt_float(raw_txt),
+            "value_text": str(raw_txt if raw_txt is not None else "").strip(),
+            "unit": str(m.get("unit") or "").strip(),
+            "category": str(m.get("category") or "").strip(),
+            "note": str(m.get("note") or "").strip(),
+        })
     return {
         "experiment_code": str(data.get("experiment_code") or "").strip(), "replicate": str(data.get("replicate") or "").strip(),
         "species": str(data.get("species") or "").strip(), "stage": str(data.get("stage") or "").strip(),
         "measured_at": str(data.get("measured_at") or "").strip(), "template_name": str(data.get("template_name") or "").strip(),
-        "location_note_id": _cid(data.get("location_note_id")), "env_note_id": _cid(data.get("env_note_id")),
-        "procedure_note_id": _cid(data.get("procedure_note_id")), "measurements": clean_m, "notes": str(data.get("notes") or "").strip(),
+        "location_note_id": _safe_opt_int(data.get("location_note_id")), "env_note_id": _safe_opt_int(data.get("env_note_id")),
+        "procedure_note_id": _safe_opt_int(data.get("procedure_note_id")), "measurements": clean_m, "notes": str(data.get("notes") or "").strip(),
     }
 
 
@@ -702,36 +764,61 @@ def compute_engineering_metrics(sketch: dict[str, Any] | str | None, pixels_per_
             sketch_obj = {}
     else:
         sketch_obj = sketch or {}
-    ppu = max(1e-6, float(pixels_per_unit or 40.0))
-    total_perimeter, total_area, max_radius = 0.0, 0.0, 0.0
-    for sh in sketch_obj.get("shapes") or []:
-        kind, pts = str(sh.get("type") or "").lower(), sh.get("points") or []
+    if not isinstance(sketch_obj, dict):
+        sketch_obj = {}
+    ppu = max(1e-6, _safe_float(pixels_per_unit, 40.0))
+    total_perimeter, total_area, sphere_volume_sum = 0.0, 0.0, 0.0
+    has_circle = False
+
+    def _clean_pts(raw_pts: Any) -> list[tuple[float, float]]:
+        out: list[tuple[float, float]] = []
+        if not isinstance(raw_pts, (list, tuple)):
+            return out
+        for pt in raw_pts:
+            if not isinstance(pt, (list, tuple)) or len(pt) < 2:
+                continue
+            x = _safe_opt_float(pt[0])
+            y = _safe_opt_float(pt[1])
+            if x is not None and y is not None:
+                out.append((x, y))
+        return out
+
+    raw_shapes = sketch_obj.get("shapes")
+    for sh in (raw_shapes if isinstance(raw_shapes, list) else []):
+        if not isinstance(sh, dict):
+            continue
+        kind = str(sh.get("type") or "").lower()
+        pts = _clean_pts(sh.get("points"))
         if kind in ("line", "freehand") and len(pts) >= 2:
             for i in range(len(pts) - 1):
-                total_perimeter += math.hypot((float(pts[i + 1][0]) - float(pts[i][0])) / ppu, (float(pts[i + 1][1]) - float(pts[i][1])) / ppu)
+                total_perimeter += math.hypot((pts[i + 1][0] - pts[i][0]) / ppu, (pts[i + 1][1] - pts[i][1]) / ppu)
         elif kind == "rect" and len(pts) >= 2:
-            w, h = abs(float(pts[1][0]) - float(pts[0][0])) / ppu, abs(float(pts[1][1]) - float(pts[0][1])) / ppu
+            w, h = abs(pts[1][0] - pts[0][0]) / ppu, abs(pts[1][1] - pts[0][1]) / ppu
             total_perimeter += 2.0 * (w + h)
             total_area += w * h
         elif kind == "circle" and len(pts) >= 2:
-            r = math.hypot(float(pts[1][0]) - float(pts[0][0]), float(pts[1][1]) - float(pts[0][1])) / ppu
-            max_radius = max(max_radius, r)
+            r = math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]) / ppu
+            has_circle = True
+            sphere_volume_sum += (4.0 / 3.0) * math.pi * (r ** 3)
             total_perimeter += 2.0 * math.pi * r
             total_area += math.pi * r * r
         elif kind == "polygon" and len(pts) >= 3:
             n, shoelace = len(pts), 0.0
             for i in range(n):
                 j = (i + 1) % n
-                xi, yi = float(pts[i][0]) / ppu, float(pts[i][1]) / ppu
-                xj, yj = float(pts[j][0]) / ppu, float(pts[j][1]) / ppu
+                xi, yi = pts[i][0] / ppu, pts[i][1] / ppu
+                xj, yj = pts[j][0] / ppu, pts[j][1] / ppu
                 total_perimeter += math.hypot(xj - xi, yj - yi)
                 shoelace += xi * yj - xj * yi
             total_area += abs(shoelace) * 0.5
-    h_val = max(0.0, float(depth_or_height or 0.0))
+    h_val = max(0.0, _safe_float(depth_or_height, 0.0))
     s3d = str(shape_3d or "prism").strip().lower()
     if s3d == "sphere":
-        r_eff = max_radius if max_radius > 0 else (math.sqrt(total_area / math.pi) if total_area > 0 else h_val / 2.0)
-        volume = (4.0 / 3.0) * math.pi * (r_eff ** 3)
+        if has_circle:
+            volume = sphere_volume_sum
+        else:
+            r_eff = math.sqrt(total_area / math.pi) if total_area > 0 else h_val / 2.0
+            volume = (4.0 / 3.0) * math.pi * (r_eff ** 3)
     elif s3d == "cone":
         volume = (1.0 / 3.0) * total_area * h_val
     else:
@@ -750,11 +837,14 @@ def validate_engineering_payload(eng_data: dict[str, Any] | None) -> dict[str, A
     sketch = data.get("sketch")
     if isinstance(sketch, str):
         try:
-            sketch_obj = json.loads(sketch) if sketch.strip() else {"shapes": []}
+            loaded = json.loads(sketch) if sketch.strip() else {"shapes": []}
+            sketch_obj = loaded if isinstance(loaded, dict) else {"shapes": []}
         except Exception:
             sketch_obj = {"shapes": []}
+    elif isinstance(sketch, dict):
+        sketch_obj = dict(sketch)
     else:
-        sketch_obj = dict(sketch or {"shapes": []})
+        sketch_obj = {"shapes": []}
     metrics = compute_engineering_metrics(sketch_obj, ppu, depth, shape_3d)
     return {"scale_unit": scale_unit, "pixels_per_unit": ppu, "depth_or_height": depth, "shape_3d": shape_3d, "sketch": sketch_obj, **metrics, "notes": str(data.get("notes") or "").strip()}
 

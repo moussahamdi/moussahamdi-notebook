@@ -3,7 +3,10 @@
 from notebook_app.models.base import Base, utc_now
 from notebook_app.models.core_models import (
     AppSetting,
+    AudioAttachment,
     CompoundNoteLink,
+    FavoriteList,
+    FavoriteListItem,
     ForumSection,
     Note,
     NoteComment,
@@ -42,6 +45,7 @@ from notebook_app.models.specialized_models import (
 __all__ = [
     "Base", "utc_now",
     "AppSetting", "ForumSection", "Note", "NoteComment", "NoteImage", "CompoundNoteLink",
+    "FavoriteList", "FavoriteListItem", "AudioAttachment",
     "ContactProfile", "ContactPhone", "ContactWebsite",
     "LocationProfile", "LocationPoint", "BookmarkProfile",
     "CitationProfile", "CitationCustomDetail",

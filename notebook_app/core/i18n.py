@@ -15,13 +15,13 @@ LANG_LABELS: dict[str, str] = {
 
 _EN_BASE: dict[str, str] = {
     "app_title": "MOUSSAHAMDI Notebook",
-    "app_badge": "1.3.0 Gold",
+    "app_badge": "1.5.0 Gold",
     "win_close": "Close",
     "win_min": "Minimize",
     "win_max": "Maximize",
     "win_ontop": "Always on Top",
     "about_title": "About",
-    "about_free_badge": "Free Gold Edition — v1.3.0 Gold",
+    "about_free_badge": "Free Gold Edition — v1.5.0 Gold",
     "about_desc": "Forum-style smart notebook supporting Simple Notes, 5 Compound Note Types (Contacts, Satellite Map Locations, Web Bookmarks, Reference Citations, Timed Procedures), and a 6-View Calendar & Appointments system.",
     "about_data_lbl": "Local SQLite Database Path:",
     "about_open_data": "Open Data Folder",
@@ -252,13 +252,13 @@ _EN_BASE: dict[str, str] = {
 _AR_TRANSLATIONS: dict[str, str] = {
     **_EN_BASE,
     "app_title": "MOUSSAHAMDI Notebook",
-    "app_badge": "1.3.0 Gold",
+    "app_badge": "1.5.0 Gold",
     "win_close": "إغلاق",
     "win_min": "تصغير",
     "win_max": "تكبير",
     "win_ontop": "تثبيت بالأعلى",
     "about_title": "حول البرنامج",
-    "about_free_badge": "الإصدار المجاني الذهبي — 1.3.0 Gold",
+    "about_free_badge": "الإصدار المجاني الذهبي — 1.5.0 Gold",
     "about_desc": "مفكرة ذكية بواجهة منتديات متكاملة تدعم الملاحظات البسيطة والملاحظات المركبة الخمسة ونظام المواعيد والتقويم الشامل (بالسنة، الشهر، الأسبوعين، الأسبوع، اليوم، والساعات).",
     "about_data_lbl": "مسار قاعدة البيانات المحلية (SQLite):",
     "about_open_data": "فتح مجلد البيانات",
@@ -492,7 +492,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
     "fr": {
         **_EN_BASE,
         "about_title": "À propos",
-        "about_free_badge": "Édition Gold Gratuite — 1.3.0 Gold",
+        "about_free_badge": "Édition Gold Gratuite — 1.5.0 Gold",
         "about_desc": "Carnet style forum avec notes simples, 5 types de notes composées et calendrier complet (Année, Mois, 2 Semaines, Semaine, Jour et Heures).",
         "btn_close": "Fermer",
         "btn_save": "Enregistrer",
@@ -521,7 +521,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
     "es": {
         **_EN_BASE,
         "about_title": "Acerca de",
-        "about_free_badge": "Edición Gold Gratuita — 1.3.0 Gold",
+        "about_free_badge": "Edición Gold Gratuita — 1.5.0 Gold",
         "about_desc": "Libreta estilo foro con notas simples, 5 tipos de notas compuestas y calendario completo (Año, Mes, 2 Semanas, Semana, Día y Horas).",
         "btn_close": "Cerrar",
         "btn_save": "Guardar",
@@ -550,7 +550,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
     "de": {
         **_EN_BASE,
         "about_title": "Über",
-        "about_free_badge": "Kostenlose Gold-Edition — 1.3.0 Gold",
+        "about_free_badge": "Kostenlose Gold-Edition — 1.5.0 Gold",
         "about_desc": "Notizbuch im Forum-Stil mit einfachen & 5 zusammengesetzten Notizen sowie Kalender (Jahr, Monat, 2 Wochen, Woche, Tag und Stunden).",
         "btn_close": "Schließen",
         "btn_save": "Speichern",
@@ -579,7 +579,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
     "it": {
         **_EN_BASE,
         "about_title": "Informazioni",
-        "about_free_badge": "Edizione Gold Gratuita — 1.3.0 Gold",
+        "about_free_badge": "Edizione Gold Gratuita — 1.5.0 Gold",
         "about_desc": "Blocco note stile forum con note semplici, 5 tipi di note composte e calendario completo (Anno, Mese, 2 Settimane, Settimana, Giorno e Ore).",
         "btn_close": "Chiudi",
         "btn_save": "Salva",
@@ -850,7 +850,7 @@ for _key, _by_lang in _V127_KEYS.items():
     for _lg, _txt in _by_lang.items():
         TRANSLATIONS[_lg][_key] = _txt
 
-# v1.3.1 — keys added by the performance / RTL pass
+# v1.3.1 — keys added by the performance / RTL pass & window pattern customization
 _V131_KEYS: dict[str, dict[str, str]] = {
     "search_results_capped": {
         "ar": "عرض أحدث {shown} من أصل {total} نتيجة — أضف كلمات لتضييق البحث",
@@ -860,10 +860,526 @@ _V131_KEYS: dict[str, dict[str, str]] = {
         "de": "Zeige die neuesten {shown} von {total} Ergebnissen — Suche weiter eingrenzen",
         "it": "Mostro i {shown} più recenti su {total} risultati — restringi la ricerca",
     },
+    "btn_pattern": {
+        "ar": "🎨 الباترن", "en": "🎨 Pattern", "fr": "🎨 Motif",
+        "es": "🎨 Patrón", "de": "🎨 Muster", "it": "🎨 Motivo",
+    },
+    "pattern_custom_btn": {
+        "ar": "اختيار صورة باترن مخصصة...", "en": "Choose Custom Pattern Image...",
+        "fr": "Choisir une image de motif...", "es": "Elegir imagen de patrón...",
+        "de": "Eigenes Musterbild wählen...", "it": "Scegli immagine motivo...",
+    },
+    "pattern_geometric": {
+        "ar": "❖ هندسي", "en": "❖ Geometric", "fr": "❖ Géométrique",
+        "es": "❖ Geométrico", "de": "❖ Geometrisch", "it": "❖ Geometrico",
+    },
+    "pattern_dots": {
+        "ar": "⠿ نقاط دفتر", "en": "⠿ Dot Grid", "fr": "⠿ Points",
+        "es": "⠿ Puntos", "de": "⠿ Punktraster", "it": "⠿ Puntini",
+    },
+    "pattern_grid": {
+        "ar": "▦ شبكة مربعات", "en": "▦ Graph Grid", "fr": "▦ Quadrillage",
+        "es": "▦ Cuadrícula", "de": "▦ Karopapier", "it": "▦ Griglia",
+    },
+    "pattern_waves": {
+        "ar": "〰 أمواج ناعمة", "en": "〰 Soft Waves", "fr": "〰 Vagues douces",
+        "es": "〰 Ondas suaves", "de": "〰 Sanfte Wellen", "it": "〰 Onde morbide",
+    },
+    "pattern_diagonal": {
+        "ar": "▤ خطوط مائلة", "en": "▤ Diagonal Lines", "fr": "▤ Lignes diagonales",
+        "es": "▤ Líneas diagonales", "de": "▤ Diagonale Linien", "it": "▤ Linee diagonali",
+    },
+    "pattern_hexagons": {
+        "ar": "⬡ خلايا سداسية", "en": "⬡ Hexagons", "fr": "⬡ Hexagones",
+        "es": "⬡ Hexágonos", "de": "⬡ Sechsecke", "it": "⬡ Esagoni",
+    },
+    "pattern_none": {
+        "ar": "◻ بدون باترن", "en": "◻ None", "fr": "◻ Aucun",
+        "es": "◻ Ninguno", "de": "◻ Kein Muster", "it": "◻ Nessuno",
+    },
 }
 for _key, _by_lang in _V131_KEYS.items():
     for _lg, _txt in _by_lang.items():
         TRANSLATIONS[_lg][_key] = _txt
+
+
+# v1.4.0 — Taskbar, Favorites Lists, Inline Search, Narrative Stats, Copy/Edit, Hashtags, Audio & Radio
+_V140_KEYS: dict[str, dict[str, str]] = {
+    "btn_appearance_menu": {
+        "ar": "المظهر", "en": "Appearance", "fr": "Apparence", "es": "Apariencia", "de": "Darstellung", "it": "Aspetto",
+    },
+    "btn_language_menu": {
+        "ar": "اللغة", "en": "Language", "fr": "Langue", "es": "Idioma", "de": "Sprache", "it": "Lingua",
+    },
+    "btn_statistics": {
+        "ar": "📊 الإحصائيات", "en": "📊 Statistics", "fr": "📊 Statistiques",
+        "es": "📊 Estadísticas", "de": "📊 Statistik", "it": "📊 Statistiche",
+    },
+    "stats_dlg_title": {
+        "ar": "الإحصائيات التفصيلية", "en": "Detailed Statistics", "fr": "Statistiques détaillées",
+        "es": "Estadísticas detalladas", "de": "Detaillierte Statistik", "it": "Statistiche dettagliate",
+    },
+    "stats_copy_report": {
+        "ar": "📋 نسخ التقرير", "en": "📋 Copy Report", "fr": "📋 Copier le rapport",
+        "es": "📋 Copiar informe", "de": "📋 Bericht kopieren", "it": "📋 Copia rapporto",
+    },
+    "tip_open_items": {
+        "ar": "العناصر المفتوحة حاليًا — انقر للتبديل", "en": "Currently open items — click to switch",
+        "fr": "Éléments ouverts — cliquez pour basculer", "es": "Elementos abiertos — clic para cambiar",
+        "de": "Geöffnete Elemente — zum Wechseln klicken", "it": "Elementi aperti — clicca per cambiare",
+    },
+    "btn_close_item": {
+        "ar": "إغلاق العنصر", "en": "Close item", "fr": "Fermer", "es": "Cerrar", "de": "Schließen", "it": "Chiudi",
+    },
+    "favorites_title": {
+        "ar": "المفضلة", "en": "Favorites", "fr": "Favoris", "es": "Favoritos", "de": "Favoriten", "it": "Preferiti",
+    },
+    "btn_new_favorite_list": {
+        "ar": "+ قائمة مفضلة جديدة", "en": "+ New Favorites List", "fr": "+ Nouvelle liste",
+        "es": "+ Nueva lista", "de": "+ Neue Favoritenliste", "it": "+ Nuova lista preferiti",
+    },
+    "ph_favorite_list_name": {
+        "ar": "اسم قائمة المفضلة (مثال: مشاريع مهمة)", "en": "Favorites list name (e.g. Key Projects)",
+        "fr": "Nom de la liste de favoris", "es": "Nombre de la lista de favoritos",
+        "de": "Name der Favoritenliste", "it": "Nome lista preferiti",
+    },
+    "btn_add_to_favorites": {
+        "ar": "⭐ المفضلة", "en": "⭐ Favorite", "fr": "⭐ Favori", "es": "⭐ Favorito", "de": "⭐ Favorit", "it": "⭐ Preferito",
+    },
+    "btn_add_note_to_fav": {
+        "ar": "+ إضافة ملاحظة للقائمة", "en": "+ Add Note to List", "fr": "+ Ajouter une note",
+        "es": "+ Añadir nota", "de": "+ Notiz hinzufügen", "it": "+ Aggiungi nota",
+    },
+    "btn_remove_from_fav": {
+        "ar": "إزالة من المفضلة", "en": "Remove from list", "fr": "Retirer de la liste",
+        "es": "Quitar de la lista", "de": "Aus Liste entfernen", "it": "Rimuovi dalla lista",
+    },
+    "favorites_empty": {
+        "ar": "لا توجد ملاحظات في هذه القائمة بعد.", "en": "No notes in this favorites list yet.",
+        "fr": "Aucune note dans cette liste.", "es": "Aún no hay notas en esta lista.",
+        "de": "Noch keine Notizen in dieser Liste.", "it": "Nessuna nota in questa lista.",
+    },
+    "favorites_empty_hint": {
+        "ar": "استخدم زر ⭐ في أي ملاحظة أو زر «+ إضافة ملاحظة للقائمة» لتجميع ملاحظاتك المتنوعة هنا.",
+        "en": "Use ⭐ on any note or “+ Add Note to List” to collect notes of any type here.",
+        "fr": "Utilisez ⭐ sur une note pour la regrouper ici.",
+        "es": "Usa ⭐ en cualquier nota para agruparla aquí.",
+        "de": "Nutze ⭐ bei einer Notiz, um sie hier zu sammeln.",
+        "it": "Usa ⭐ su qualsiasi nota per raccoglierla qui.",
+    },
+    "confirm_delete_fav_list": {
+        "ar": "هل تريد حذف قائمة المفضلة هذه؟ (لن يتم حذف الملاحظات نفسها)",
+        "en": "Delete this favorites list? (The notes themselves will not be deleted.)",
+        "fr": "Supprimer cette liste de favoris ? (Les notes ne seront pas supprimées.)",
+        "es": "¿Eliminar esta lista de favoritos? (Las notas no se eliminarán.)",
+        "de": "Diese Favoritenliste löschen? (Die Notizen bleiben erhalten.)",
+        "it": "Eliminare questa lista preferiti? (Le note non saranno eliminate.)",
+    },
+    "title_search_ph": {
+        "ar": "ابحث فورًا عن ملاحظة أو قسم أو #وسم…", "en": "Instant search notes, sections, or #tags…",
+        "fr": "Recherche instantanée notes, sections, #tags…", "es": "Búsqueda instantánea notas, secciones, #etiquetas…",
+        "de": "Sofortsuche Notizen, Bereiche, #Tags…", "it": "Ricerca istantanea note, sezioni, #tag…",
+    },
+    "search_no_inline_match": {
+        "ar": "لا توجد نتائج مطابقة", "en": "No matching results", "fr": "Aucun résultat",
+        "es": "Sin resultados", "de": "Keine Treffer", "it": "Nessun risultato",
+    },
+    "search_open_full": {
+        "ar": "فتح محرك البحث الشامل…", "en": "Open full search engine…", "fr": "Ouvrir la recherche complète…",
+        "es": "Abrir buscador completo…", "de": "Vollständige Suche öffnen…", "it": "Apri ricerca completa…",
+    },
+    "btn_copy": {
+        "ar": "نسخ", "en": "Copy", "fr": "Copier", "es": "Copiar", "de": "Kopieren", "it": "Copia",
+    },
+    "copied_feedback": {
+        "ar": "✓ تم النسخ", "en": "✓ Copied", "fr": "✓ Copié", "es": "✓ Copiado", "de": "✓ Kopiert", "it": "✓ Copiato",
+    },
+    "tip_copy_note": {
+        "ar": "نسخ محتوى الملاحظة", "en": "Copy note content", "fr": "Copier la note",
+        "es": "Copiar nota", "de": "Notiz kopieren", "it": "Copia nota",
+    },
+    "tip_copy_comment": {
+        "ar": "نسخ التعليق", "en": "Copy comment", "fr": "Copier le commentaire",
+        "es": "Copiar comentario", "de": "Kommentar kopieren", "it": "Copia commento",
+    },
+    "tip_copy_field": {
+        "ar": "نسخ محتوى مربع النص", "en": "Copy text field content", "fr": "Copier le champ texte",
+        "es": "Copiar contenido del campo", "de": "Textfeld kopieren", "it": "Copia testo del campo",
+    },
+    "btn_edit_comment": {
+        "ar": "تعديل التعليق", "en": "Edit comment", "fr": "Modifier le commentaire",
+        "es": "Editar comentario", "de": "Kommentar bearbeiten", "it": "Modifica commento",
+    },
+    "comments_selected_count": {
+        "ar": "تم تحديد {count} تعليق", "en": "{count} selected", "fr": "{count} sélectionné(s)",
+        "es": "{count} seleccionado(s)", "de": "{count} ausgewählt", "it": "{count} selezionati",
+    },
+    "btn_copy_selected": {
+        "ar": "📋 نسخ ({count})", "en": "📋 Copy ({count})", "fr": "📋 Copier ({count})",
+        "es": "📋 Copiar ({count})", "de": "📋 Kopieren ({count})", "it": "📋 Copia ({count})",
+    },
+    "btn_clear_selection": {
+        "ar": "إلغاء التحديد", "en": "Clear", "fr": "Effacer", "es": "Limpiar", "de": "Aufheben", "it": "Deseleziona",
+    },
+    "tip_select_comment": {
+        "ar": "تحديد التعليق للنسخ الجماعي (اضغط Shift لتحديد نطاق متتالٍ)",
+        "en": "Select comment for batch copy (Shift+click for consecutive range)",
+        "fr": "Sélectionner pour copie groupée (Maj+clic pour une plage)",
+        "es": "Seleccionar para copia múltiple (Mayús+clic para rango)",
+        "de": "Für Mehrfachkopie auswählen (Umschalt+Klick für Bereich)",
+        "it": "Seleziona per copia multipla (Maiusc+clic per intervallo)",
+    },
+    "tip_filter_tag": {
+        "ar": "الانتقال إلى الملاحظات المرتبطة بالوسم #{tag}",
+        "en": "View notes tagged #{tag}",
+        "fr": "Voir les notes avec #{tag}",
+        "es": "Ver notas con #{tag}",
+        "de": "Notizen mit #{tag} anzeigen",
+        "it": "Mostra note con #{tag}",
+    },
+    "tag_view_subtitle": {
+        "ar": "جميع الملاحظات المرتبطة بالوسم #{tag}",
+        "en": "All notes linked to tag #{tag}",
+        "fr": "Toutes les notes liées à #{tag}",
+        "es": "Todas las notas con la etiqueta #{tag}",
+        "de": "Alle Notizen mit dem Tag #{tag}",
+        "it": "Tutte le note con il tag #{tag}",
+    },
+    "btn_voice_record": {
+        "ar": "🎙️ تسجيل صوتي", "en": "🎙️ Record Voice", "fr": "🎙️ Enregistrer",
+        "es": "🎙️ Grabar voz", "de": "🎙️ Aufnehmen", "it": "🎙️ Registra voce",
+    },
+    "btn_voice_stop": {
+        "ar": "⏹ إيقاف وحفظ", "en": "⏹ Stop & Save", "fr": "⏹ Arrêter et enregistrer",
+        "es": "⏹ Detener y guardar", "de": "⏹ Stoppen & speichern", "it": "⏹ Ferma e salva",
+    },
+    "btn_voice_import": {
+        "ar": "📎 إرفاق صوت", "en": "📎 Attach Audio", "fr": "📎 Joindre audio",
+        "es": "📎 Adjuntar audio", "de": "📎 Audio anhängen", "it": "📎 Allega audio",
+    },
+    "btn_radio": {
+        "ar": "📻 استماع", "en": "📻 Radio", "fr": "📻 Radio", "es": "📻 Radio", "de": "📻 Radio", "it": "📻 Radio",
+    },
+    "radio_title": {
+        "ar": "📻 الراديو الصوتي (الأحدث ← الأقدم)", "en": "📻 Audio Radio (Newest → Oldest)",
+        "fr": "📻 Radio audio (Récent → Ancien)", "es": "📻 Radio de audio (Reciente → Antiguo)",
+        "de": "📻 Audio-Radio (Neu → Alt)", "it": "📻 Radio audio (Recenti → Meno recenti)",
+    },
+    "radio_short_title": {
+        "ar": "📻 الراديو", "en": "📻 Radio", "fr": "📻 Radio",
+        "es": "📻 Radio", "de": "📻 Radio", "it": "📻 Radio",
+    },
+    "tip_radio_playlist": {
+        "ar": "قائمة التسجيلات الصوتية", "en": "Audio playlist", "fr": "Liste audio",
+        "es": "Lista de audio", "de": "Audioliste", "it": "Playlist audio",
+    },
+    "radio_empty": {
+        "ar": "لا توجد تسجيلات صوتية بعد — سجّل تعليقًا صوتيًا في أي ملاحظة للاستماع المتسلسل.",
+        "en": "No voice recordings yet — record a voice comment on any note to start listening.",
+        "fr": "Aucun enregistrement audio pour le moment.",
+        "es": "Aún no hay grabaciones de voz.",
+        "de": "Noch keine Sprachaufnahmen vorhanden.",
+        "it": "Nessuna registrazione vocale al momento.",
+    },
+    "chk_pause_on_typing": {
+        "ar": "إيقاف عند الكتابة", "en": "Pause on typing", "fr": "Pause en écrivant",
+        "es": "Pausar al escribir", "de": "Beim Tippen pausieren", "it": "Pausa mentre scrivi",
+    },
+    "err_no_microphone": {
+        "ar": "لم يتم اكتشاف ميكروفون متصل؛ يمكنك إرفاق ملف صوتي جاهز (WAV/MP3/M4A/OGG) بدلًا من ذلك.",
+        "en": "No microphone detected; you can attach an audio file (WAV/MP3/M4A/OGG) instead.",
+        "fr": "Aucun microphone détecté ; vous pouvez joindre un fichier audio.",
+        "es": "No se detectó micrófono; puedes adjuntar un archivo de audio.",
+        "de": "Kein Mikrofon erkannt; du kannst stattdessen eine Audiodatei anhängen.",
+        "it": "Nessun microfono rilevato; puoi allegare un file audio.",
+    },
+    "voice_comment_default": {
+        "ar": "🎙️ تعليق صوتي", "en": "🎙️ Voice comment", "fr": "🎙️ Commentaire vocal",
+        "es": "🎙️ Comentario de voz", "de": "🎙️ Sprachkommentar", "it": "🎙️ Commento vocale",
+    },
+    "tip_audio_play": {
+        "ar": "تشغيل / إيقاف مؤقت", "en": "Play / Pause", "fr": "Lecture / Pause",
+        "es": "Reproducir / Pausar", "de": "Wiedergabe / Pause", "it": "Riproduci / Pausa",
+    },
+    "tip_audio_delete": {
+        "ar": "حذف التسجيل الصوتي", "en": "Delete recording", "fr": "Supprimer l'audio",
+        "es": "Eliminar audio", "de": "Aufnahme löschen", "it": "Elimina audio",
+    },
+    "tip_radio_prev": {
+        "ar": "التسجيل الأحدث", "en": "Newer recording", "fr": "Plus récent",
+        "es": "Más reciente", "de": "Neuere Aufnahme", "it": "Più recente",
+    },
+    "tip_radio_next": {
+        "ar": "التسجيل الأقدم", "en": "Older recording", "fr": "Plus ancien",
+        "es": "Más antiguo", "de": "Ältere Aufnahme", "it": "Meno recente",
+    },
+    "tip_radio_open_note": {
+        "ar": "فتح الملاحظة المرتبطة بالتسجيل", "en": "Open linked note", "fr": "Ouvrir la note liée",
+        "es": "Abrir nota vinculada", "de": "Verknüpfte Notiz öffnen", "it": "Apri nota collegata",
+    },
+    "tip_radio_stop": {
+        "ar": "إيقاف التشغيل", "en": "Stop playback", "fr": "Arrêter la lecture",
+        "es": "Detener reproducción", "de": "Wiedergabe stoppen", "it": "Ferma riproduzione",
+    },
+    "tip_radio_seek": {
+        "ar": "تقديم / ترجيع التسجيل", "en": "Seek audio position", "fr": "Position de lecture",
+        "es": "Buscar posición", "de": "Wiedergabeposition", "it": "Posizione audio",
+    },
+    "tip_radio_mute": {
+        "ar": "كتم / إلغاء كتم الصوت", "en": "Mute / Unmute", "fr": "Couper / rétablir le son",
+        "es": "Silenciar / activar sonido", "de": "Stumm / Ton ein", "it": "Muto / Audio attivo",
+    },
+    "tip_radio_volume": {
+        "ar": "مستوى الصوت", "en": "Volume", "fr": "Volume",
+        "es": "Volumen", "de": "Lautstärke", "it": "Volume",
+    },
+    "radio_ready_count": {
+        "ar": "جاهز للاستماع ({n} تسجيلات صوتية) — اضغط ▶ للبدء",
+        "en": "Ready to play ({n} audio clips) — press ▶ to start",
+        "fr": "Prêt à lire ({n} clips audio) — appuyez sur ▶",
+        "es": "Listo para reproducir ({n} clips) — pulsa ▶",
+        "de": "Bereit ({n} Aufnahmen) — ▶ zum Starten",
+        "it": "Pronto ({n} clip audio) — premi ▶",
+    },
+    "radio_playback_err": {
+        "ar": "تعذر تشغيل الملف الصوتي: {msg}",
+        "en": "Could not play audio clip: {msg}",
+        "fr": "Impossible de lire le fichier audio : {msg}",
+        "es": "No se pudo reproducir el audio: {msg}",
+        "de": "Audiodatei konnte nicht abgespielt werden: {msg}",
+        "it": "Impossibile riprodurre il file audio: {msg}",
+    },
+    "tip_collapse_section": {
+        "ar": "طي القسم", "en": "Collapse section", "fr": "Replier la section",
+        "es": "Contraer sección", "de": "Abschnitt einklappen", "it": "Comprimi sezione",
+    },
+    "tip_expand_section": {
+        "ar": "توسيع القسم", "en": "Expand section", "fr": "Déplier la section",
+        "es": "Expandir sección", "de": "Abschnitt ausklappen", "it": "Espandi sezione",
+    },
+    "btn_collapse_all_sections": {
+        "ar": "طي جميع الأقسام", "en": "Collapse all sections", "fr": "Tout replier",
+        "es": "Contraer todas las secciones", "de": "Alle Abschnitte einklappen", "it": "Comprimi tutte le sezioni",
+    },
+    "btn_expand_all_sections": {
+        "ar": "توسيع جميع الأقسام", "en": "Expand all sections", "fr": "Tout déplier",
+        "es": "Expandir todas las secciones", "de": "Alle Abschnitte ausklappen", "it": "Espandi tutte le sezioni",
+    },
+    "tip_icon_combo": {
+        "ar": "اختر أيقونة معبّرة", "en": "Choose an icon", "fr": "Choisir une icône",
+        "es": "Elegir un icono", "de": "Symbol wählen", "it": "Scegli un'icona",
+    },
+    "img_grid_hint": {
+        "ar": "انقر على الصورة للمعاينة، أو افتح الملاحظة المرتبطة بها",
+        "en": "Click an image to preview or open its linked note",
+        "fr": "Cliquez sur une image pour l'aperçu ou ouvrir sa note liée",
+        "es": "Haz clic en una imagen para previsualizarla o abrir su nota",
+        "de": "Bild anklicken für Vorschau oder verknüpfte Notiz",
+        "it": "Clicca su un'immagine per l'anteprima o aprire la nota collegata",
+    },
+    "weather_fetch_fail": {
+        "ar": "تعذر جلب بيانات الطقس حاليًا؛ يرجى التحقق من الاتصال والإحداثيات.",
+        "en": "Unable to fetch weather data right now; check connection and coordinates.",
+        "fr": "Impossible de récupérer la météo pour le moment ; vérifiez la connexion et les coordonnées.",
+        "es": "No se pudieron obtener datos del clima; verifica la conexión y coordenadas.",
+        "de": "Wetterdaten konnten nicht abgerufen werden; Verbindung und Koordinaten prüfen.",
+        "it": "Impossibile recuperare i dati meteo; controlla connessione e coordinate.",
+    },
+    "err_invalid_coords": {
+        "ar": "إحداثيات غير صالحة. يجب أن يكون خط العرض بين -90 و 90 وخط الطول بين -180 و 180.",
+        "en": "Invalid coordinates. Latitude must be between -90 and 90, and longitude between -180 and 180.",
+        "fr": "Coordonnées invalides. La latitude doit être entre -90 et 90 et la longitude entre -180 et 180.",
+        "es": "Coordenadas no válidas. La latitud debe estar entre -90 y 90 y la longitud entre -180 y 180.",
+        "de": "Ungültige Koordinaten. Breitengrad muss zwischen -90 und 90 und Längengrad zwischen -180 und 180 liegen.",
+        "it": "Coordinate non valide. La latitudine deve essere tra -90 e 90 e la longitudine tra -180 e 180.",
+    },
+    "btn_new_tab": {
+        "ar": "تبويب جديد (Ctrl+T)",
+        "en": "New tab (Ctrl+T)",
+        "fr": "Nouvel onglet (Ctrl+T)",
+        "es": "Nueva pestaña (Ctrl+T)",
+        "de": "Neuer Tab (Ctrl+T)",
+        "it": "Nuova scheda (Ctrl+T)",
+    },
+    "btn_new_tab_short": {
+        "ar": "تبويب جديد",
+        "en": "New tab",
+        "fr": "Nouvel onglet",
+        "es": "Nueva pestaña",
+        "de": "Neuer Tab",
+        "it": "Nuova scheda",
+    },
+    "btn_close_tab": {
+        "ar": "إغلاق التبويب (Ctrl+W)",
+        "en": "Close tab (Ctrl+W)",
+        "fr": "Fermer l'onglet (Ctrl+W)",
+        "es": "Cerrar pestaña (Ctrl+W)",
+        "de": "Tab schließen (Ctrl+W)",
+        "it": "Chiudi scheda (Ctrl+W)",
+    },
+    "btn_close_other_tabs": {
+        "ar": "إغلاق التبويبات الأخرى",
+        "en": "Close other tabs",
+        "fr": "Fermer les autres onglets",
+        "es": "Cerrar otras pestañas",
+        "de": "Andere Tabs schließen",
+        "it": "Chiudi le altre schede",
+    },
+    "btn_open_in_new_tab": {
+        "ar": "فتح في تبويب جديد",
+        "en": "Open in new tab",
+        "fr": "Ouvrir dans un nouvel onglet",
+        "es": "Abrir en nueva pestaña",
+        "de": "In neuem Tab öffnen",
+        "it": "Apri in una nuova scheda",
+    },
+    "btn_settings_tools": {
+        "ar": "الإعدادات والأدوات",
+        "en": "Settings & Tools",
+        "fr": "Paramètres et outils",
+        "es": "Configuración y herramientas",
+        "de": "Einstellungen & Werkzeuge",
+        "it": "Impostazioni e strumenti",
+    },
+    "btn_new_favorite_folder": {
+        "ar": "📁+ مجلد مفضلة جديد",
+        "en": "📁+ New Favorites Folder",
+        "fr": "📁+ Nouveau dossier de favoris",
+        "es": "📁+ Nueva carpeta de favoritos",
+        "de": "📁+ Neuer Favoritenordner",
+        "it": "📁+ Nuova cartella preferiti",
+    },
+    "btn_new_favorite_page": {
+        "ar": "📄+ صفحة مفضلة جديدة",
+        "en": "📄+ New Favorites Page",
+        "fr": "📄+ Nouvelle page de favoris",
+        "es": "📄+ Nueva página de favoritos",
+        "de": "📄+ Neue Favoritenseite",
+        "it": "📄+ Nuova pagina preferiti",
+    },
+    "btn_open_folder": {
+        "ar": "📂 فتح المجلد",
+        "en": "📂 Open Folder",
+        "fr": "📂 Ouvrir le dossier",
+        "es": "📂 Abrir carpeta",
+        "de": "📂 Ordner öffnen",
+        "it": "📂 Apri cartella",
+    },
+    "ph_favorite_folder_name": {
+        "ar": "اسم مجلد المفضلة:",
+        "en": "Favorites folder name:",
+        "fr": "Nom du dossier de favoris :",
+        "es": "Nombre de la carpeta de favoritos:",
+        "de": "Name des Favoritenordners:",
+        "it": "Nome della cartella preferiti:",
+    },
+    "ph_favorite_page_name": {
+        "ar": "اسم صفحة المفضلة:",
+        "en": "Favorites page name:",
+        "fr": "Nom de la page de favoris :",
+        "es": "Nombre de la página de favoritos:",
+        "de": "Name der Favoritenseite:",
+        "it": "Nome della pagina preferiti:",
+    },
+    "favorites_folder_empty": {
+        "ar": "هذا المجلد فارغ",
+        "en": "This folder is empty",
+        "fr": "Ce dossier est vide",
+        "es": "Esta carpeta está vacía",
+        "de": "Dieser Ordner ist leer",
+        "it": "Questa cartella è vuota",
+    },
+    "favorites_folder_empty_hint": {
+        "ar": "أضف مجلدات فرعية أو صفحات مفضلة لتنظيم ملاحظاتك هرمياً.",
+        "en": "Add sub-folders or favorite pages to organize your notes hierarchically.",
+        "fr": "Ajoutez des sous-dossiers ou des pages de favoris pour organiser vos notes.",
+        "es": "Agrega subcarpetas o páginas de favoritos para organizar tus notas.",
+        "de": "Füge Unterordner oder Favoritenseiten hinzu, um deine Notizen zu gliedern.",
+        "it": "Aggiungi sottocartelle o pagine preferite per organizzare le tue note.",
+    },
+    "favorites_subfolders_hdr": {
+        "ar": "المجلدات",
+        "en": "Folders",
+        "fr": "Dossiers",
+        "es": "Carpetas",
+        "de": "Ordner",
+        "it": "Cartelle",
+    },
+    "favorites_pages_hdr": {
+        "ar": "الصفحات",
+        "en": "Pages",
+        "fr": "Pages",
+        "es": "Páginas",
+        "de": "Seiten",
+        "it": "Pagine",
+    },
+    "favorites_folder_counts": {
+        "ar": "{folders} مجلد · {pages} صفحة",
+        "en": "{folders} folders · {pages} pages",
+        "fr": "{folders} dossiers · {pages} pages",
+        "es": "{folders} carpetas · {pages} páginas",
+        "de": "{folders} Ordner · {pages} Seiten",
+        "it": "{folders} cartelle · {pages} pagine",
+    },
+    "btn_rename": {
+        "ar": "إعادة تسمية",
+        "en": "Rename",
+        "fr": "Renommer",
+        "es": "Renombrar",
+        "de": "Umbenennen",
+        "it": "Rinomina",
+    },
+}
+for _key, _by_lang in _V140_KEYS.items():
+    for _lg, _txt in _by_lang.items():
+        TRANSLATIONS[_lg][_key] = _txt
+
+
+ICON_TOOLTIPS: dict[str, tuple[str, str]] = {
+    "📝": ("ملاحظة نصية", "Text Note"),
+    "📁": ("مجلد / قسم", "Folder / Section"),
+    "📂": ("قسم مفتوح", "Open Category"),
+    "📌": ("مثبّت ومهم", "Pinned / Important"),
+    "💡": ("فكرة / إلهام", "Idea / Insight"),
+    "🎯": ("هدف / مشروع", "Goal / Project"),
+    "💬": ("تعليق / نقاش", "Comment / Discussion"),
+    "✅": ("مكتمل / تم التنفيذ", "Completed / Done"),
+    "⭐": ("مفضل / مميز", "Favorite / Starred"),
+    "🔥": ("عاجل / أولوية قصوى", "Urgent / High Priority"),
+    "📇": ("جهة اتصال", "Contact Card"),
+    "🗺️": ("خريطة / إحداثيات", "Map / Coordinates"),
+    "📍": ("موقع محدد", "Pinned Location"),
+    "🔗": ("رابط / مفضلة ويب", "Web Link / Bookmark"),
+    "🌐": ("موقع إلكتروني", "Website"),
+    "❝": ("اقتباس / مرجع", "Quote / Citation"),
+    "📖": ("كتاب / دراسة", "Book / Reading"),
+    "🧪": ("إجراء / خطوات", "Procedure / Lab"),
+    "🍳": ("وصفة / طبخ", "Recipe / Cooking"),
+    "🌱": ("زراعة / تسميد", "Agriculture / Growth"),
+    "🛡️": ("وقاية / حماية", "Protection / Safety"),
+    "📅": ("موعد / تقويم", "Appointment / Calendar"),
+    "🕒": ("وقت / تذكير", "Time / Reminder"),
+    "⚡": ("عداد / طاقة", "Meter / Energy"),
+    "🏷️": ("منتج / سعر", "Product / Price"),
+    "⚖️": ("مقارنة / تقييم", "Comparison / Review"),
+    "🌦️": ("بيئة / طقس", "Environment / Weather"),
+    "🧬": ("تجربة حيوية", "Biological Trial"),
+    "📐": ("كروكي هندسي", "Engineering Sketch"),
+    "🎙️": ("تعليق صوتي", "Voice Recording"),
+}
+
+
+def icon_tooltip(lang: str, icon: str, extra: str = "") -> str:
+    ic = (icon or "").strip()
+    pair = ICON_TOOLTIPS.get(ic)
+    if pair is None:
+        if extra and ic and extra != ic:
+            return f"{ic} — {extra}"
+        return ic or extra
+    base = pair[0] if lang == "ar" else pair[1]
+    if extra and base and extra != base:
+        return f"{ic} {base} — {extra}"
+    return f"{ic} {base}".strip() if base else extra
 
 
 class I18n:

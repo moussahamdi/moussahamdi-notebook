@@ -540,11 +540,14 @@ def seed_large_dataset(
 
                 elif nt == "bio":
                     base_la = round(rng.uniform(25.0, 75.0), 1)
+                    la_r2 = round(base_la + rng.uniform(-3.0, 4.0), 1)
+                    moist_v = round(rng.uniform(9.5, 16.5), 1)
+                    fl_v = rng.randint(18, 65)
                     ms = [
                         {"name": "مساحة مسطح الورقة", "value": base_la, "value_text": str(base_la), "unit": "cm2", "category": "vegetative", "note": "R1"},
-                        {"name": "مساحة مسطح الورقة", "value": round(base_la + rng.uniform(-3.0, 4.0), 1), "value_text": str(round(base_la + 1.8, 1)), "unit": "cm2", "category": "vegetative", "note": "R2"},
-                        {"name": "نسبة الرطوبة", "value": round(rng.uniform(9.5, 16.5), 1), "value_text": "12.4", "unit": "%", "category": "quality", "note": ""},
-                        {"name": "عدد الأزهار / م²", "value": rng.randint(18, 65), "value_text": "38", "unit": "count/m2", "category": "floral", "note": ""},
+                        {"name": "مساحة مسطح الورقة", "value": la_r2, "value_text": str(la_r2), "unit": "cm2", "category": "vegetative", "note": "R2"},
+                        {"name": "نسبة الرطوبة", "value": moist_v, "value_text": str(moist_v), "unit": "%", "category": "quality", "note": ""},
+                        {"name": "عدد الأزهار / م²", "value": fl_v, "value_text": str(fl_v), "unit": "count/m2", "category": "floral", "note": ""},
                     ]
                     s.add(BioProfile(
                         note_id=nid,
@@ -612,6 +615,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.reset and db_path.exists():
         db_path.unlink()
+        for suffix in ("-wal", "-shm"):
+            aux = Path(str(db_path) + suffix)
+            if aux.exists():
+                aux.unlink()
         print(f"[INFO] تم حذف قاعدة البيانات السابقة: {db_path}")
 
     t0 = time.perf_counter()

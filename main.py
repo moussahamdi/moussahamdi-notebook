@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MOUSSAHAMDI Notebook 1.3.0 Gold — Thin application entry point (run: python main.py)."""
+"""MOUSSAHAMDI Notebook 1.5.0 Gold — Thin application entry point (run: python main.py)."""
 
 from __future__ import annotations
 

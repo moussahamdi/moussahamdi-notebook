@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# macOS Universal App & DMG Builder — MOUSSAHAMDI Notebook 1.3.0 Gold (www.moussahamdi.com)
+# macOS Universal App & DMG Builder — MOUSSAHAMDI Notebook 1.5.0 Gold (www.moussahamdi.com)
 set -euo pipefail
 
 PKG_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -8,7 +8,7 @@ DIST_DIR="${APP_DIR}/dist"
 BUILD_DIR="${APP_DIR}/build"
 RELEASE_DIR="${APP_DIR}/release"
 PYTHON_BIN="${PYTHON_BIN:-python3}"
-VERSION="1.3.0"
+VERSION="1.5.0"
 ARCH="$(uname -m)"
 
 mkdir -p "${RELEASE_DIR}" "${BUILD_DIR}"
@@ -21,7 +21,7 @@ fi
 ICONSET="${BUILD_DIR}/icon.iconset"
 rm -rf "${ICONSET}"
 mkdir -p "${ICONSET}"
-for sz in 16 32 64 128 256 512; do
+for sz in 16 32 128 256 512; do
     sips -z ${sz} ${sz} "${APP_DIR}/assets/icon.png" --out "${ICONSET}/icon_${sz}x${sz}.png" >/dev/null
     sz2=$((sz * 2))
     if [ ${sz2} -le 1024 ]; then

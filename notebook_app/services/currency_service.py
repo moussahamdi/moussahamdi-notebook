@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import urllib.request
 from datetime import datetime, timezone
 from typing import Any
@@ -67,8 +68,10 @@ class CurrencyService:
 
     def set_manual_rate(self, code: str, rate_to_usd: float) -> dict[str, Any]:
         c, r = (code or "").strip().upper(), float(rate_to_usd)
-        if not c or r <= 0:
+        if not c or len(c) > 12 or not math.isfinite(r) or r <= 0:
             raise ValueError("INVALID_CURRENCY_RATE")
+        if c == "USD" and abs(r - 1.0) > 1e-9:
+            raise ValueError("CANNOT_OVERRIDE_USD_BASE")
         now = datetime.now(timezone.utc)
         with self.db.session() as s:
             row = s.get(CurrencyRate, c)
@@ -84,8 +87,9 @@ class CurrencyService:
             headers={"User-Agent": f"MOUSSAHAMDI-Notebook/{__version__}"},
         )
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            raw_rates = (json.loads(resp.read().decode("utf-8"))).get("rates") or {}
-        if not raw_rates:
+            payload = json.loads(resp.read().decode("utf-8"))
+        raw_rates = payload.get("rates") if isinstance(payload, dict) else None
+        if not isinstance(raw_rates, dict) or not raw_rates:
             raise ValueError("EMPTY_EXCHANGE_RATES")
         now, count = datetime.now(timezone.utc), 0
         with self.db.session() as s:
@@ -95,7 +99,7 @@ class CurrencyService:
                     rv = float(val)
                 except (TypeError, ValueError):
                     continue
-                if rv <= 0 or len(c) > 10:
+                if not c or not math.isfinite(rv) or rv <= 0 or len(c) > 10:
                     continue
                 row = s.get(CurrencyRate, c)
                 if row is None:

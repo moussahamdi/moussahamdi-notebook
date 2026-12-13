@@ -7,12 +7,14 @@ from pathlib import Path
 from typing import Iterator
 
 from sqlalchemy import create_engine, event, inspect, text
+from sqlalchemy.engine import URL
 from sqlalchemy.orm import Session, sessionmaker
 
 from notebook_app.core.config import get_asset_path, get_data_dir
 from notebook_app.models import (  # noqa: F401 — ensure all tables are registered on Base.metadata
     AppointmentProfile,
     AppSetting,
+    AudioAttachment,
     Base,
     BioProfile,
     BioTemplate,
@@ -29,6 +31,8 @@ from notebook_app.models import (  # noqa: F401 — ensure all tables are regist
     CurrencyRate,
     EngineeringProfile,
     EnvironmentProfile,
+    FavoriteList,
+    FavoriteListItem,
     ForumSection,
     LocationPoint,
     LocationProfile,
@@ -81,6 +85,13 @@ _INDEX_DDL: tuple[tuple[str, str], ...] = (
     ("bio_profiles", "CREATE INDEX IF NOT EXISTS ix_bio_location ON bio_profiles (location_note_id)"),
     ("bio_profiles", "CREATE INDEX IF NOT EXISTS ix_bio_env ON bio_profiles (env_note_id)"),
     ("bio_profiles", "CREATE INDEX IF NOT EXISTS ix_bio_procedure ON bio_profiles (procedure_note_id)"),
+    ("favorite_lists", "CREATE INDEX IF NOT EXISTS ix_fav_lists_parent ON favorite_lists (parent_id, sort_order, id)"),
+    ("favorite_list_items", "CREATE UNIQUE INDEX IF NOT EXISTS uq_fav_list_note ON favorite_list_items (list_id, note_id)"),
+    ("favorite_list_items", "CREATE INDEX IF NOT EXISTS ix_fav_items_list ON favorite_list_items (list_id, sort_order, id)"),
+    ("favorite_list_items", "CREATE INDEX IF NOT EXISTS ix_fav_items_note ON favorite_list_items (note_id)"),
+    ("audio_attachments", "CREATE INDEX IF NOT EXISTS ix_audio_note ON audio_attachments (note_id, created_at DESC, id DESC)"),
+    ("audio_attachments", "CREATE INDEX IF NOT EXISTS ix_audio_comment ON audio_attachments (comment_id, created_at DESC, id DESC)"),
+    ("audio_attachments", "CREATE INDEX IF NOT EXISTS ix_audio_created ON audio_attachments (created_at DESC, id DESC)"),
 )
 
 
@@ -104,12 +115,14 @@ class DatabaseManager:
         self.images_dir = self.data_dir / "images"
         self.covers_dir = self.data_dir / "covers"
         self.map_tiles_dir = self.data_dir / "map_tiles"
+        self.audio_dir = self.data_dir / "audio"
         self.images_dir.mkdir(parents=True, exist_ok=True)
         self.covers_dir.mkdir(parents=True, exist_ok=True)
         self.map_tiles_dir.mkdir(parents=True, exist_ok=True)
+        self.audio_dir.mkdir(parents=True, exist_ok=True)
 
         self.engine = create_engine(
-            f"sqlite:///{self.db_path.as_posix()}",
+            URL.create("sqlite", database=str(self.db_path)),
             future=True,
             connect_args={"check_same_thread": False},
         )
@@ -119,6 +132,7 @@ class DatabaseManager:
             # Unicode-aware lower() for case-insensitive search of é, Ü, Я … (SQLite's own lower() is ASCII-only)
             dbapi_connection.create_function("py_lower", 1, _py_lower, deterministic=True)
             cursor = dbapi_connection.cursor()
+            cursor.execute("PRAGMA busy_timeout=5000")
             cursor.execute("PRAGMA foreign_keys=ON")
             # Performance profile for a local desktop database:
             #  - WAL: readers never block the writer (and vice-versa), far fewer fsyncs
@@ -129,20 +143,33 @@ class DatabaseManager:
             cursor.execute("PRAGMA temp_store=MEMORY")
             cursor.execute("PRAGMA cache_size=-65536")  # 64 MB
             cursor.execute("PRAGMA mmap_size=268435456")  # 256 MB
-            cursor.execute("PRAGMA busy_timeout=5000")
             cursor.close()
 
         Base.metadata.create_all(self.engine)
         self._migrate_schema()
         self._session_factory = sessionmaker(bind=self.engine, expire_on_commit=False, future=True)
 
-        # Monotonic counter bumped on every write flush; the service layer uses it to
+        # Monotonic counter bumped after every committed write; the service layer uses it to
         # invalidate its small read caches (section tree, statistics, tag list).
         self.data_version: int = 0
 
         @event.listens_for(self._session_factory, "after_flush")
-        def _bump_version(_session, _ctx) -> None:
-            self.data_version += 1
+        def _mark_dirty(session, _ctx) -> None:
+            session.info["_had_writes"] = True
+
+        @event.listens_for(self._session_factory, "do_orm_execute")
+        def _mark_dml(execute_state) -> None:
+            if execute_state.is_update or execute_state.is_delete:
+                execute_state.session.info["_had_writes"] = True
+
+        @event.listens_for(self._session_factory, "after_commit")
+        def _bump_version_on_commit(session) -> None:
+            if session.info.pop("_had_writes", False):
+                self.data_version += 1
+
+        @event.listens_for(self._session_factory, "after_rollback")
+        def _clear_dirty_on_rollback(session) -> None:
+            session.info.pop("_had_writes", None)
 
     def _migrate_schema(self) -> None:
         insp = inspect(self.engine)
@@ -156,7 +183,7 @@ class DatabaseManager:
                 with self.engine.begin() as conn:
                     conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}"))
 
-        _ensure_column("notes", "section_id", "INTEGER")
+        _ensure_column("notes", "section_id", "INTEGER REFERENCES forum_sections(id) ON DELETE SET NULL")
         _ensure_column("notes", "note_type", "VARCHAR(24) DEFAULT 'simple'")
         _ensure_column("notes", "icon", "VARCHAR(16) DEFAULT '📝'")
         _ensure_column("notes", "tags", "VARCHAR(300) DEFAULT ''")
@@ -169,6 +196,8 @@ class DatabaseManager:
         _ensure_column("forum_sections", "is_mandatory", "BOOLEAN DEFAULT 0")
         _ensure_column("forum_sections", "accepts_notes", "BOOLEAN DEFAULT 1")
         _ensure_column("forum_sections", "icon", "VARCHAR(16) DEFAULT '📁'")
+        _ensure_column("favorite_lists", "parent_id", "INTEGER REFERENCES favorite_lists(id) ON DELETE CASCADE")
+        _ensure_column("favorite_lists", "node_kind", "VARCHAR(16) DEFAULT 'page'")
 
         # Indexes first: the clean-up UPDATEs below must not full-scan a multi-million-row table on every start.
         self._ensure_indexes()
@@ -178,6 +207,8 @@ class DatabaseManager:
                 conn.execute(text("UPDATE forum_sections SET is_mandatory = 0 WHERE is_mandatory = 1"))
             if "notes" in existing_tables:
                 conn.execute(text("UPDATE notes SET note_type = 'simple' WHERE note_type IS NULL OR note_type = ''"))
+            if "favorite_lists" in existing_tables:
+                conn.execute(text("UPDATE favorite_lists SET node_kind = 'page' WHERE node_kind IS NULL OR node_kind = ''"))
 
     def _ensure_indexes(self) -> None:
         """Create any missing performance index (no-op when they already exist)."""

@@ -14,7 +14,7 @@ from notebook_app.core.theme import build_qss
 from notebook_app.ui.components.title_bar import MessengerTitleBar, apply_brand_logo, make_window_shell
 
 class AboutDialog(QDialog):
-    """Rounded About window for MOUSSAHAMDI Notebook 1.3.0 Gold."""
+    """Rounded About window for MOUSSAHAMDI Notebook 1.5.0 Gold."""
 
     def __init__(
         self,

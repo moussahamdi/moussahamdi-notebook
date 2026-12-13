@@ -95,12 +95,15 @@ class UnitConverterDialog(QDialog):
             self.result_lbl.setText("—"); v = None
         while self._list_lay.count():
             it = self._list_lay.takeAt(0)
-            if it.widget():
-                it.widget().deleteLater()
+            w = it.widget()
+            if w is not None:
+                w.hide()
+                w.setParent(None)
+                w.deleteLater()
         if v is not None:
             for u in UnitService.list_units(cat):
                 try:
-                    lbl = QLabel(f"• {UnitService.convert(v, fu, u, category=cat):g} {u}")
+                    lbl = QLabel(bidi_text(f"• {UnitService.convert(v, fu, u, category=cat):g} {u}"))
                     lbl.setObjectName("MetaLine"); self._list_lay.addWidget(lbl)
                 except Exception:
                     pass

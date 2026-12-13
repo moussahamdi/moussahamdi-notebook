@@ -1,18 +1,21 @@
-"""Frameless start-up splash screen with eased progress bar."""
+"""Frameless start-up splash screen with full-bleed emerald-and-gold hero artwork and eased progress bar."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import QElapsedTimer, QPropertyAnimation, Qt, QTimer
-from PySide6.QtGui import QGuiApplication
+from pathlib import Path
+
+from PySide6.QtCore import QElapsedTimer, QPropertyAnimation, QRectF, Qt, QTimer
+from PySide6.QtGui import QColor, QGuiApplication, QLinearGradient, QPainter, QPainterPath, QPixmap
 from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QProgressBar, QVBoxLayout, QWidget
 
 from notebook_app import __release_tag__, __website_display__
+from notebook_app.core.config import get_asset_path
 from notebook_app.core.i18n import I18n
 from notebook_app.core.theme import build_qss
 from notebook_app.ui.components.title_bar import apply_brand_logo, load_app_icon, window_is_translucent
-from notebook_app.ui.components.widgets import CoverBannerWidget
 
-SPLASH_SIZE = (600, 372)
+SPLASH_SIZE = (640, 488)
+SPLASH_HERO_HEIGHT = 348
 DEFAULT_MIN_VISIBLE_MS = 1500
 DEFAULT_FADE_MS = 240
 
@@ -23,8 +26,93 @@ def _supports_window_opacity() -> bool:
     return window_is_translucent() and not platform.startswith("wayland")
 
 
+class SplashHeroWidget(QFrame):
+    """Full-bleed 16:9 hero artwork canvas with rounded top corners and a seamless bottom vignette."""
+
+    def __init__(
+        self,
+        artwork_path: Path | str | None = None,
+        *,
+        rounded_top: bool = True,
+        parent: QWidget | None = None,
+    ):
+        super().__init__(parent)
+        self.setObjectName("SplashHero")
+        self.setFixedHeight(SPLASH_HERO_HEIGHT)
+        self._rounded_top = rounded_top
+        self._default_pm: QPixmap | None = None
+        self._custom_pm: QPixmap | None = None
+        if artwork_path:
+            p = Path(artwork_path)
+            if p.exists():
+                pm = QPixmap(str(p))
+                if not pm.isNull():
+                    self._default_pm = pm
+
+    def apply_config(self, cfg: dict[str, str] | None) -> None:
+        self._custom_pm = None
+        if cfg and cfg.get("mode") == "custom":
+            cp = cfg.get("custom_path", "")
+            if cp and Path(cp).exists():
+                pm = QPixmap(cp)
+                if not pm.isNull():
+                    self._custom_pm = pm
+        self.update()
+
+    def _clip_path(self, r: QRectF) -> QPainterPath:
+        path = QPainterPath()
+        if not self._rounded_top:
+            path.addRect(r)
+            return path
+        rad = 15.0
+        d = rad * 2.0
+        path.moveTo(r.left(), r.bottom())
+        path.lineTo(r.left(), r.top() + rad)
+        path.arcTo(r.left(), r.top(), d, d, 180.0, -90.0)
+        path.lineTo(r.right() - rad, r.top())
+        path.arcTo(r.right() - d, r.top(), d, d, 90.0, -90.0)
+        path.lineTo(r.right(), r.bottom())
+        path.closeSubpath()
+        return path
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing, True)
+        p.setRenderHint(QPainter.SmoothPixmapTransform, True)
+        r = QRectF(self.rect())
+        p.setClipPath(self._clip_path(r))
+
+        pm = self._custom_pm if self._custom_pm is not None else self._default_pm
+        if pm is not None and not pm.isNull():
+            dpr = max(1.0, float(self.devicePixelRatioF()))
+            tw = max(1, int(round(r.width() * dpr)))
+            th = max(1, int(round(r.height() * dpr)))
+            scaled = pm.scaled(tw, th, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+            sx = (scaled.width() - tw) // 2
+            sy = (scaled.height() - th) // 2
+            cropped = scaled.copy(sx, sy, tw, th)
+            cropped.setDevicePixelRatio(dpr)
+            p.drawPixmap(0, 0, cropped)
+        else:
+            grad = QLinearGradient(0, 0, r.width(), r.height())
+            grad.setColorAt(0.0, QColor("#117C5E"))
+            grad.setColorAt(0.55, QColor("#084D3A"))
+            grad.setColorAt(1.0, QColor("#04261D"))
+            p.fillRect(r, grad)
+
+        # Seamless bottom fade into the lower #04261D brand dock
+        fade_h = 46.0
+        fade = QLinearGradient(0, r.bottom() - fade_h, 0, r.bottom())
+        fade.setColorAt(0.0, QColor(4, 38, 29, 0))
+        fade.setColorAt(0.65, QColor(4, 38, 29, 145))
+        fade.setColorAt(1.0, QColor(4, 38, 29, 255))
+        p.fillRect(QRectF(r.left(), r.bottom() - fade_h, r.width(), fade_h), fade)
+        p.end()
+
+
 class NotebookSplashScreen(QWidget):
-    """Frameless, always-on-top start-up screen with a progress bar."""
+    """Frameless, always-on-top start-up screen with full-bleed artwork and eased progress bar."""
 
     def __init__(
         self,
@@ -66,54 +154,73 @@ class NotebookSplashScreen(QWidget):
         outer.addWidget(card)
 
         lay = QVBoxLayout(card)
-        lay.setContentsMargins(18, 18, 18, 14)
-        lay.setSpacing(14)
+        lay.setContentsMargins(1, 1, 1, 1)
+        lay.setSpacing(0)
 
-        self.hero = CoverBannerWidget()
-        self.hero.setFixedHeight(128)
+        # Full-bleed 16:9 hero artwork with floating release badge
+        self.hero = SplashHeroWidget(get_asset_path("splash_cover.png"), rounded_top=translucent)
         if cover_config:
             self.hero.apply_config(cover_config)
+        hero_lay = QVBoxLayout(self.hero)
+        hero_lay.setContentsMargins(14, 12, 14, 10)
+        hero_lay.setSpacing(0)
+        badge_row = QHBoxLayout()
+        badge_row.addStretch(1)
+        self.badge_lbl = QLabel(__release_tag__)
+        self.badge_lbl.setObjectName("SplashBadge")
+        badge_row.addWidget(self.badge_lbl)
+        hero_lay.addLayout(badge_row)
+        hero_lay.addStretch(1)
         lay.addWidget(self.hero)
 
+        # Lower emerald-dark brand & progress dock
+        dock = QFrame()
+        dock.setObjectName("SplashDock")
+        dl = QVBoxLayout(dock)
+        dl.setContentsMargins(20, 8, 20, 14)
+        dl.setSpacing(10)
+
         brand = QHBoxLayout()
-        brand.setSpacing(14)
+        brand.setSpacing(12)
         mark = QLabel()
-        apply_brand_logo(mark, 60, "BrandMarkXL")
-        brand.addWidget(mark)
+        apply_brand_logo(mark, 54, "BrandMarkXL")
+        brand.addWidget(mark, 0, Qt.AlignVCenter)
+
+        abs_align = (Qt.AlignRight | Qt.AlignAbsolute) if i18n.is_rtl else (Qt.AlignLeft | Qt.AlignAbsolute)
 
         col = QVBoxLayout()
-        col.setSpacing(1)
+        col.setSpacing(2)
         self.title_lbl = QLabel(i18n.t("app_title"))
         self.title_lbl.setObjectName("SplashTitle")
+        self.title_lbl.setAlignment(abs_align | Qt.AlignVCenter)
         col.addWidget(self.title_lbl)
         self.tagline_lbl = QLabel(i18n.t("splash_tagline"))
         self.tagline_lbl.setObjectName("SplashTagline")
+        self.tagline_lbl.setAlignment(abs_align | Qt.AlignVCenter)
         col.addWidget(self.tagline_lbl)
         brand.addLayout(col, 1)
-
-        self.badge_lbl = QLabel(__release_tag__)
-        self.badge_lbl.setObjectName("TitleBarBadge")
-        brand.addWidget(self.badge_lbl, 0, Qt.AlignTop)
-        lay.addLayout(brand)
-
-        lay.addStretch(1)
+        dl.addLayout(brand)
 
         self.progress = QProgressBar()
         self.progress.setObjectName("SplashProgress")
         self.progress.setRange(0, 1000)
         self.progress.setValue(0)
         self.progress.setTextVisible(False)
-        lay.addWidget(self.progress)
+        dl.addWidget(self.progress)
 
         foot = QHBoxLayout()
         self.status_lbl = QLabel(i18n.t("splash_step_start"))
         self.status_lbl.setObjectName("SplashStatus")
+        self.status_lbl.setAlignment(abs_align | Qt.AlignVCenter)
         foot.addWidget(self.status_lbl, 1)
         self.footer_lbl = QLabel(__website_display__)
         self.footer_lbl.setObjectName("SplashFooter")
         foot.addWidget(self.footer_lbl)
-        lay.addLayout(foot)
+        dl.addLayout(foot)
 
+        lay.addWidget(dock, 1)
+
+        self._closing: bool = False
         self._ease = QTimer(self)
         self._ease.setInterval(16)
         self._ease.timeout.connect(self._tick)
@@ -185,8 +292,10 @@ class NotebookSplashScreen(QWidget):
                 self._begin_close()
 
     def _begin_close(self) -> None:
-        if self._closed:
+        if self._closed or self._closing:
             return
+        self._closing = True
+        self._ease.stop()
         win = self._window_to_show
         if win is not None:
             win.show()

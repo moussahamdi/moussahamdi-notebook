@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-MOUSSAHAMDI Notebook 1.3.0 Gold — 10-Million Notes Stress-Test & Benchmark Generator
+MOUSSAHAMDI Notebook 1.5.0 Gold — 10-Million Notes Stress-Test & Benchmark Generator
 (`benchmark_10m.py`)
 
 يستخدم sqlite3 الخام مع إدراج مجمّع (executemany) وإعدادات أداء قصوى (WAL / synchronous=OFF)
@@ -62,7 +62,9 @@ def generate_10m(db_path: Path, total_notes: int = 10_000_000, chunk_size: int =
     # الفهارس يُنشئها التطبيق نفسه (DatabaseManager)؛ نحذفها مؤقتًا أثناء الإدراج المجمّع لأن بناءها
     # بعد التحميل أسرع بكثير من صيانتها مع كل صف، ثم يعيد DatabaseManager بناءها في الخطوة 3.
     for _table, _ddl in _INDEX_DDL:
-        cur.execute(f"DROP INDEX IF EXISTS {_ddl.split()[5]}")
+        tokens = _ddl.split()
+        idx_name = tokens[tokens.index("ON") - 1]
+        cur.execute(f"DROP INDEX IF EXISTS {idx_name}")
     conn.commit()
 
     # إعدادات أقصى سرعة للكتابة المجمّعة
