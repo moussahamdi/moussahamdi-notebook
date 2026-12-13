@@ -549,7 +549,9 @@ class AudioController(QObject):
         if _reset_error_streak:
             self._radio_error_streak = 0
         self._handled_invalid_current = False
-        self._ensure_player()
+        if not self._ensure_player():
+            self.playback_error.emit("AUDIO_BACKEND_UNAVAILABLE", dict(item))
+            return False
         self._switching_track = True
         try:
             if self._player is not None:
