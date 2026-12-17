@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
 )
 
 from notebook_app.core.i18n import I18n, icon_tooltip
+from notebook_app.core.suggested_tags import DEFAULT_SUGGESTION_BATCH_SIZE, SuggestedTagDeck
 from notebook_app.core.theme import NOTE_TYPES, build_qss
 from notebook_app.services.currency_service import DEFAULT_CURRENCY_RATES
 from notebook_app.services.validators import (
@@ -46,6 +47,7 @@ from notebook_app.services.validators import (
     count_words,
     first_n_words,
     parse_copied_coordinates,
+    split_tags,
     validate_bookmark_payload,
     validate_contact_payload,
     validate_location_payload,
@@ -53,7 +55,7 @@ from notebook_app.services.validators import (
 from notebook_app.services.weather_service import fetch_weather_for_coords
 from notebook_app.ui.components.sketch_canvas import TouchSketchCanvas
 from notebook_app.ui.components.title_bar import MessengerTitleBar, make_window_shell
-from notebook_app.ui.components.widgets import FlowLayout, bidi_text, copy_to_clipboard
+from notebook_app.ui.components.widgets import FlowLayout, bidi_text, copy_to_clipboard, install_form_keyboard_nav
 from notebook_app.ui.dialogs.map_picker_dialog import SatelliteMapPickerDialog
 
 DEFAULT_ICONS: tuple[str, ...] = (
@@ -226,6 +228,7 @@ class ImageDescriptorDialog(QDialog):
 
         slay.addLayout(lay, 1)
         root.addWidget(shell)
+        install_form_keyboard_nav(self)
 
     @staticmethod
     def _add_field(parent_lay: QVBoxLayout, label: str) -> QLineEdit:
@@ -358,6 +361,7 @@ class SectionEditorDialog(QDialog):
 
         slay.addLayout(lay, 1)
         root.addWidget(shell)
+        install_form_keyboard_nav(self)
 
     def _on_save(self) -> None:
         if not self.name_ed.text().strip():
@@ -416,6 +420,7 @@ class DescriptionEditorDialog(QDialog):
         lay.addLayout(btns)
         slay.addLayout(lay, 1)
         root.addWidget(shell)
+        install_form_keyboard_nav(self)
 
     def get_description(self) -> str:
         return self.desc_ed.toPlainText().strip()
@@ -488,14 +493,22 @@ class NoteEditorDialog(QDialog):
         slay.addWidget(tb)
 
         scroll = QScrollArea()
+        self._scroll = scroll
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QScrollArea.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setFocusPolicy(Qt.NoFocus)
         body_w = QWidget()
         body_lay = QVBoxLayout(body_w)
-        body_lay.setContentsMargins(12, 10, 12, 10)
+        body_lay.setContentsMargins(12, 8, 12, 8)
         body_lay.setSpacing(7)
         scroll.setWidget(body_w)
+
+        # Full-width Header (Section, Icon, Note Type Chips)
+        self._header_widget = QWidget()
+        hdr_lay = QVBoxLayout(self._header_widget)
+        hdr_lay.setContentsMargins(0, 0, 0, 0)
+        hdr_lay.setSpacing(6)
 
         # Row 1: Section & Icon
         sec_row = QHBoxLayout()
@@ -524,12 +537,12 @@ class NoteEditorDialog(QDialog):
         init_icon = str((existing or {}).get("icon") or "").strip() or _type_default_icons.get(init_nt, "📝")
         self.icon_combo = _build_icon_combo(init_icon, lang=i18n.lang)
         sec_row.addWidget(self.icon_combo)
-        body_lay.addLayout(sec_row)
+        hdr_lay.addLayout(sec_row)
 
-        # Row 2: Note Type selector (Simple + 5 Compound + Appointment)
+        # Row 2: Note Type selector (Simple + 12 Compound Types)
         lbl_nt = QLabel(i18n.t("lbl_note_type"))
         lbl_nt.setObjectName("FieldLabel")
-        body_lay.addWidget(lbl_nt)
+        hdr_lay.addWidget(lbl_nt)
 
         self.note_type_combo = QComboBox()
         self.note_type_combo.setFixedHeight(34)
@@ -563,12 +576,36 @@ class NoteEditorDialog(QDialog):
             chip = QPushButton(i18n.t(f"type_filter_{nt_key}"))
             chip.setObjectName("ToggleChip")
             chip.setCheckable(True)
+            chip.setAutoDefault(False)
             chip.setCursor(Qt.PointingHandCursor)
             chip.clicked.connect(lambda _=False, nt=nt_key: self._on_type_chip_clicked(nt))
             self._type_chip_group.addButton(chip)
             self._type_chip_btns[nt_key] = chip
             chip_flow.addWidget(chip)
-        body_lay.addWidget(chip_host)
+        hdr_lay.addWidget(chip_host)
+        body_lay.addWidget(self._header_widget)
+
+        # Two-column content container:
+        # - Column 1 (Right in RTL / Left in LTR): Body/Title + active compound note panel
+        # - Column 2 (Left in RTL / Right in LTR): Tags, Suggested Tags, Pin, Attached Images (shown for compound notes)
+        self._columns_row = QHBoxLayout()
+        self._columns_row.setContentsMargins(0, 0, 0, 0)
+        self._columns_row.setSpacing(12)
+
+        self._col1_widget = QWidget()
+        self._col1_layout = QVBoxLayout(self._col1_widget)
+        self._col1_layout.setContentsMargins(0, 0, 0, 0)
+        self._col1_layout.setSpacing(7)
+
+        self._col2_widget = QWidget()
+        self._col2_layout = QVBoxLayout(self._col2_widget)
+        self._col2_layout.setContentsMargins(0, 0, 0, 0)
+        self._col2_layout.setSpacing(7)
+        self._col2_layout.addStretch(1)
+
+        self._columns_row.addWidget(self._col1_widget, 6)
+        self._columns_row.addWidget(self._col2_widget, 4)
+        body_lay.addLayout(self._columns_row, 1)
 
         # Body / Compound Title + Forum Toolbar + Word Counter
         body_hdr = QHBoxLayout()
@@ -578,45 +615,52 @@ class NoteEditorDialog(QDialog):
         self.word_counter_lbl = QLabel("")
         self.word_counter_lbl.setObjectName("WordCounter")
         body_hdr.addWidget(self.word_counter_lbl)
-        body_lay.addLayout(body_hdr)
+        self._col1_layout.addLayout(body_hdr)
 
         self.body_ed = QTextEdit()
         self.body_ed.setAcceptRichText(False)
+        self.body_ed.setTabChangesFocus(True)
         self.body_ed.setLineWrapMode(QTextEdit.WidgetWidth)
         self.body_ed.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.body_ed.setMinimumHeight(60)
+        self.body_ed.setMinimumHeight(52)
         if existing and existing.get("body"):
             self.body_ed.setPlainText(str(existing["body"]))
         _apply_text_direction(self.body_ed, i18n.is_rtl)
         self.body_ed.textChanged.connect(self._update_word_counter)
 
-        self.forum_toolbar = ForumEditorToolbar(self.body_ed, body_w)
-        body_lay.addWidget(self.forum_toolbar)
-        body_lay.addWidget(self.body_ed)
+        self.forum_toolbar = ForumEditorToolbar(self.body_ed, self._col1_widget)
+        self._col1_layout.addWidget(self.forum_toolbar)
+        self._col1_layout.addWidget(self.body_ed)
 
         # ---- Panel 1: Contact (Type 1) ----
-        self._build_contact_panel(body_lay, (existing.get("contact_data") if existing else None) or {})
+        self._build_contact_panel(self._col1_layout, (existing.get("contact_data") if existing else None) or {})
         # ---- Panel 2: Location (Type 2) ----
-        self._build_location_panel(body_lay, (existing.get("location_data") if existing else None) or {})
+        self._build_location_panel(self._col1_layout, (existing.get("location_data") if existing else None) or {})
         # ---- Panel 3: Bookmark (Type 3) ----
-        self._build_bookmark_panel(body_lay, (existing.get("bookmark_data") if existing else None) or {})
+        self._build_bookmark_panel(self._col1_layout, (existing.get("bookmark_data") if existing else None) or {})
         # ---- Panel 4: Citation (Type 4) ----
-        self._build_citation_panel(body_lay, (existing.get("citation_data") if existing else None) or {})
+        self._build_citation_panel(self._col1_layout, (existing.get("citation_data") if existing else None) or {})
         # ---- Panel 5: Procedure (Type 5) ----
-        self._build_procedure_panel(body_lay, (existing.get("procedure_data") if existing else None) or {})
+        self._build_procedure_panel(self._col1_layout, (existing.get("procedure_data") if existing else None) or {})
         # ---- Panel 6: Appointment (v1.1.7) ----
-        self._build_appointment_panel(body_lay, (existing.get("appointment_data") if existing else None) or {})
-        self._build_meter_panel(body_lay, (existing.get("meter_data") if existing else None) or {})
-        self._build_product_panel(body_lay, (existing.get("product_data") if existing else None) or {})
-        self._build_comparison_panel(body_lay, (existing.get("comparison_data") if existing else None) or {})
-        self._build_environment_panel(body_lay, (existing.get("environment_data") if existing else None) or {})
-        self._build_bio_panel(body_lay, (existing.get("bio_data") if existing else None) or {})
-        self._build_engineering_panel(body_lay, (existing.get("engineering_data") if existing else None) or {})
+        self._build_appointment_panel(self._col1_layout, (existing.get("appointment_data") if existing else None) or {})
+        self._build_meter_panel(self._col1_layout, (existing.get("meter_data") if existing else None) or {})
+        self._build_product_panel(self._col1_layout, (existing.get("product_data") if existing else None) or {})
+        self._build_comparison_panel(self._col1_layout, (existing.get("comparison_data") if existing else None) or {})
+        self._build_environment_panel(self._col1_layout, (existing.get("environment_data") if existing else None) or {})
+        self._build_bio_panel(self._col1_layout, (existing.get("bio_data") if existing else None) or {})
+        self._build_engineering_panel(self._col1_layout, (existing.get("engineering_data") if existing else None) or {})
+        self._col1_layout.addStretch(1)
 
-        # Tags & Pin
+        # Shared Meta Panel (Tags, Suggested Tags, Pin, Attached Images) — moves to Column 2 for Compound Notes
+        self._meta_panel = QWidget()
+        meta_lay = QVBoxLayout(self._meta_panel)
+        meta_lay.setContentsMargins(0, 0, 0, 0)
+        meta_lay.setSpacing(7)
+
         lbl_tags = QLabel(i18n.t("lbl_tags"))
         lbl_tags.setObjectName("FieldLabel")
-        body_lay.addWidget(lbl_tags)
+        meta_lay.addWidget(lbl_tags)
         tags_row = QHBoxLayout()
         tags_row.setContentsMargins(0, 0, 0, 0)
         tags_row.setSpacing(4)
@@ -630,11 +674,37 @@ class NoteEditorDialog(QDialog):
         btn_copy_tags.setToolTip(i18n.t("tip_copy_field"))
         btn_copy_tags.clicked.connect(lambda: copy_to_clipboard(self.tags_ed.text(), btn_copy_tags))
         tags_row.addWidget(btn_copy_tags)
-        body_lay.addLayout(tags_row)
+        meta_lay.addLayout(tags_row)
+
+        # Suggested common tags + shuffle button (200 localized tags per language)
+        sug_hdr = QHBoxLayout()
+        sug_hdr.setContentsMargins(0, 2, 0, 0)
+        sug_hdr.setSpacing(6)
+        lbl_sug = QLabel(i18n.t("lbl_suggested_tags"))
+        lbl_sug.setObjectName("FieldLabel")
+        sug_hdr.addWidget(lbl_sug, 1)
+        self.btn_shuffle_tags = QPushButton(i18n.t("btn_shuffle_tags"))
+        self.btn_shuffle_tags.setObjectName("SecondaryBtn")
+        self.btn_shuffle_tags.setAutoDefault(False)
+        self.btn_shuffle_tags.setFixedHeight(28)
+        self.btn_shuffle_tags.setCursor(Qt.PointingHandCursor)
+        self.btn_shuffle_tags.setToolTip(i18n.t("tip_shuffle_tags"))
+        self.btn_shuffle_tags.clicked.connect(self._refresh_tag_suggestions)
+        sug_hdr.addWidget(self.btn_shuffle_tags)
+        meta_lay.addLayout(sug_hdr)
+
+        self._tag_deck = SuggestedTagDeck(i18n.lang)
+        self._current_suggested_tags: list[str] = []
+        self._tag_suggestion_btns: dict[str, QPushButton] = {}
+        self._tag_suggestions_host = QWidget()
+        self._tag_suggestions_flow = FlowLayout(self._tag_suggestions_host, margin=0, h_spacing=6, v_spacing=6)
+        meta_lay.addWidget(self._tag_suggestions_host)
+
+        self.tags_ed.textChanged.connect(self._sync_tag_suggestion_chips)
 
         self.chk_pinned = QCheckBox(i18n.t("chk_pinned"))
         self.chk_pinned.setChecked(bool(existing.get("is_pinned", False)) if existing else False)
-        body_lay.addWidget(self.chk_pinned)
+        meta_lay.addWidget(self.chk_pinned)
 
         # Attached Images (max 2)
         img_hdr = QHBoxLayout()
@@ -646,37 +716,43 @@ class NoteEditorDialog(QDialog):
         self.btn_add_img.setCursor(Qt.PointingHandCursor)
         self.btn_add_img.clicked.connect(self._on_add_image)
         img_hdr.addWidget(self.btn_add_img)
-        body_lay.addLayout(img_hdr)
+        meta_lay.addLayout(img_hdr)
 
         self._img_list_lay = QVBoxLayout()
         self._img_list_lay.setSpacing(4)
-        body_lay.addLayout(self._img_list_lay)
-        self._refresh_images_list()
-        body_lay.addStretch(1)
+        meta_lay.addLayout(self._img_list_lay)
 
         slay.addWidget(scroll, 1)
 
         # Bottom Save / Cancel Bar
         foot = QFrame()
+        self._footer_widget = foot
         foot.setObjectName("DialogFooter")
         fl = QHBoxLayout(foot)
         fl.setContentsMargins(12, 8, 12, 8)
         fl.setSpacing(6)
         fl.addStretch(1)
-        btn_cancel = QPushButton(i18n.t("btn_cancel"))
-        btn_cancel.setObjectName("SecondaryBtn")
-        btn_cancel.setCursor(Qt.PointingHandCursor)
-        btn_cancel.clicked.connect(self.reject)
-        fl.addWidget(btn_cancel)
+        self.btn_cancel = QPushButton(i18n.t("btn_cancel"))
+        self.btn_cancel.setObjectName("SecondaryBtn")
+        self.btn_cancel.setCursor(Qt.PointingHandCursor)
+        self.btn_cancel.clicked.connect(self.reject)
+        fl.addWidget(self.btn_cancel)
 
-        btn_save = QPushButton(i18n.t("btn_save"))
-        btn_save.setCursor(Qt.PointingHandCursor)
-        btn_save.clicked.connect(self._on_save)
-        fl.addWidget(btn_save)
+        self.btn_save = QPushButton(i18n.t("btn_save"))
+        self.btn_save.setCursor(Qt.PointingHandCursor)
+        self.btn_save.clicked.connect(self._on_save)
+        fl.addWidget(self.btn_save)
         slay.addWidget(foot)
 
         root.addWidget(shell)
         QShortcut(QKeySequence("Ctrl+Return"), self, activated=self._on_save)
+        self._kb_nav = install_form_keyboard_nav(
+            self,
+            containers=[self._header_widget, self._col1_widget, self._col2_widget, self._footer_widget],
+            scroll_area=self._scroll,
+        )
+        self._refresh_tag_suggestions()
+        self._refresh_images_list()
         self._on_note_type_changed()
 
     # ------------------------------------------------------------------
@@ -693,10 +769,16 @@ class NoteEditorDialog(QDialog):
         lbl.setObjectName("PanelTitle")
         cp.addWidget(lbl)
 
-        self.c_name_ed = self._labeled_line(cp, i18n.t("lbl_contact_name"), str(existing_c.get("full_name") or ""))
-        self.c_email_ed = self._labeled_line(cp, i18n.t("lbl_contact_email"), str(existing_c.get("email") or ""))
-        self.c_home_ed = self._labeled_line(cp, i18n.t("lbl_contact_home"), str(existing_c.get("home_address") or ""))
-        self.c_work_ed = self._labeled_line(cp, i18n.t("lbl_contact_work"), str(existing_c.get("work_address") or ""))
+        self.c_name_ed, self.c_email_ed = self._labeled_line_pair(
+            cp,
+            (i18n.t("lbl_contact_name"), str(existing_c.get("full_name") or ""), ""),
+            (i18n.t("lbl_contact_email"), str(existing_c.get("email") or ""), ""),
+        )
+        self.c_home_ed, self.c_work_ed = self._labeled_line_pair(
+            cp,
+            (i18n.t("lbl_contact_home"), str(existing_c.get("home_address") or ""), ""),
+            (i18n.t("lbl_contact_work"), str(existing_c.get("work_address") or ""), ""),
+        )
 
         lbl_cc = QLabel(i18n.t("lbl_contact_coords"))
         lbl_cc.setObjectName("FieldLabel")
@@ -777,9 +859,15 @@ class NoteEditorDialog(QDialog):
         lbl.setObjectName("PanelTitle")
         lp.addWidget(lbl)
 
+        gs_row = QHBoxLayout()
+        gs_row.setContentsMargins(0, 0, 0, 0)
+        gs_row.setSpacing(8)
+        g_col = QVBoxLayout()
+        g_col.setContentsMargins(0, 0, 0, 0)
+        g_col.setSpacing(4)
         lbl_g = QLabel(i18n.t("lbl_geometry_type"))
         lbl_g.setObjectName("FieldLabel")
-        lp.addWidget(lbl_g)
+        g_col.addWidget(lbl_g)
         self.geom_combo = QComboBox()
         self.geom_combo.setFixedHeight(34)
         self.geom_combo.addItem(i18n.t("geom_point"), "point")
@@ -788,7 +876,26 @@ class NoteEditorDialog(QDialog):
         self.geom_combo.addItem(i18n.t("geom_polygon"), "polygon")
         gi = self.geom_combo.findData(str(existing_l.get("geometry_type") or "point"))
         self.geom_combo.setCurrentIndex(max(0, gi))
-        lp.addWidget(self.geom_combo)
+        g_col.addWidget(self.geom_combo)
+        gs_row.addLayout(g_col, 1)
+
+        sl_col = QVBoxLayout()
+        sl_col.setContentsMargins(0, 0, 0, 0)
+        sl_col.setSpacing(4)
+        lbl_sl = QLabel(i18n.t("lbl_loc_slot"))
+        lbl_sl.setObjectName("FieldLabel")
+        sl_col.addWidget(lbl_sl)
+        self.loc_slot_combo = QComboBox()
+        self.loc_slot_combo.setFixedHeight(34)
+        self.loc_slot_combo.addItem(i18n.t("slot_none"), "none")
+        self.loc_slot_combo.addItem(i18n.t("slot_home"), "home")
+        self.loc_slot_combo.addItem(i18n.t("slot_work"), "work")
+        self.loc_slot_combo.addItem(i18n.t("slot_custom"), "custom")
+        sli = self.loc_slot_combo.findData(str(existing_l.get("address_slot") or "none"))
+        self.loc_slot_combo.setCurrentIndex(max(0, sli))
+        sl_col.addWidget(self.loc_slot_combo)
+        gs_row.addLayout(sl_col, 1)
+        lp.addLayout(gs_row)
 
         self.loc_addr_ed = self._labeled_line(lp, i18n.t("lbl_loc_address"), str(existing_l.get("address_text") or ""))
 
@@ -805,19 +912,6 @@ class NoteEditorDialog(QDialog):
             if ci >= 0:
                 self.loc_contact_combo.setCurrentIndex(ci)
         lp.addWidget(self.loc_contact_combo)
-
-        lbl_sl = QLabel(i18n.t("lbl_loc_slot"))
-        lbl_sl.setObjectName("FieldLabel")
-        lp.addWidget(lbl_sl)
-        self.loc_slot_combo = QComboBox()
-        self.loc_slot_combo.setFixedHeight(34)
-        self.loc_slot_combo.addItem(i18n.t("slot_none"), "none")
-        self.loc_slot_combo.addItem(i18n.t("slot_home"), "home")
-        self.loc_slot_combo.addItem(i18n.t("slot_work"), "work")
-        self.loc_slot_combo.addItem(i18n.t("slot_custom"), "custom")
-        sli = self.loc_slot_combo.findData(str(existing_l.get("address_slot") or "none"))
-        self.loc_slot_combo.setCurrentIndex(max(0, sli))
-        lp.addWidget(self.loc_slot_combo)
 
         map_btns = QHBoxLayout()
         map_btns.setSpacing(4)
@@ -906,15 +1000,22 @@ class NoteEditorDialog(QDialog):
         self.cit_quote_ed = QTextEdit()
         self.cit_quote_ed.setPlaceholderText(i18n.t("ph_quote_text"))
         self.cit_quote_ed.setAcceptRichText(False)
-        self.cit_quote_ed.setFixedHeight(80)
+        self.cit_quote_ed.setTabChangesFocus(True)
+        self.cit_quote_ed.setFixedHeight(68)
         if existing_cit.get("quote_text"):
             self.cit_quote_ed.setPlainText(str(existing_cit["quote_text"]))
         _apply_text_direction(self.cit_quote_ed, i18n.is_rtl)
         citp.addWidget(self.cit_quote_ed)
 
+        sr_row = QHBoxLayout()
+        sr_row.setContentsMargins(0, 0, 0, 0)
+        sr_row.setSpacing(8)
+        sk_col = QVBoxLayout()
+        sk_col.setContentsMargins(0, 0, 0, 0)
+        sk_col.setSpacing(4)
         lbl_sk = QLabel(i18n.t("lbl_source_kind"))
         lbl_sk.setObjectName("FieldLabel")
-        citp.addWidget(lbl_sk)
+        sk_col.addWidget(lbl_sk)
         self.cit_kind_combo = QComboBox()
         self.cit_kind_combo.setFixedHeight(34)
         self.cit_kind_combo.addItem(i18n.t("src_kind_printed"), "printed")
@@ -922,12 +1023,35 @@ class NoteEditorDialog(QDialog):
         self.cit_kind_combo.addItem(i18n.t("src_kind_website"), "website")
         ski = self.cit_kind_combo.findData(str(existing_cit.get("source_kind") or "printed"))
         self.cit_kind_combo.setCurrentIndex(max(0, ski))
-        citp.addWidget(self.cit_kind_combo)
+        sk_col.addWidget(self.cit_kind_combo)
+        sr_row.addLayout(sk_col, 1)
 
-        self.cit_ref_name_ed = self._labeled_line(citp, i18n.t("lbl_ref_name"), str(existing_cit.get("reference_name") or ""), i18n.t("ph_ref_name"))
-        self.cit_author_ed = self._labeled_line(citp, i18n.t("lbl_ref_author"), str(existing_cit.get("author") or ""), i18n.t("ph_ref_author"))
-        self.cit_year_ed = self._labeled_line(citp, i18n.t("lbl_ref_year"), str(existing_cit.get("publication_year") or ""), i18n.t("ph_ref_year"))
-        self.cit_page_ed = self._labeled_line(citp, i18n.t("lbl_ref_page"), str(existing_cit.get("page_or_location") or ""), i18n.t("ph_ref_page"))
+        rn_col = QVBoxLayout()
+        rn_col.setContentsMargins(0, 0, 0, 0)
+        rn_col.setSpacing(4)
+        self.cit_ref_name_ed = self._labeled_line(rn_col, i18n.t("lbl_ref_name"), str(existing_cit.get("reference_name") or ""), i18n.t("ph_ref_name"))
+        sr_row.addLayout(rn_col, 2)
+        citp.addLayout(sr_row)
+
+        ayp_row = QHBoxLayout()
+        ayp_row.setContentsMargins(0, 0, 0, 0)
+        ayp_row.setSpacing(8)
+        au_col = QVBoxLayout()
+        au_col.setContentsMargins(0, 0, 0, 0)
+        au_col.setSpacing(4)
+        self.cit_author_ed = self._labeled_line(au_col, i18n.t("lbl_ref_author"), str(existing_cit.get("author") or ""), i18n.t("ph_ref_author"))
+        ayp_row.addLayout(au_col, 2)
+        yr_col = QVBoxLayout()
+        yr_col.setContentsMargins(0, 0, 0, 0)
+        yr_col.setSpacing(4)
+        self.cit_year_ed = self._labeled_line(yr_col, i18n.t("lbl_ref_year"), str(existing_cit.get("publication_year") or ""), i18n.t("ph_ref_year"))
+        ayp_row.addLayout(yr_col, 1)
+        pg_col = QVBoxLayout()
+        pg_col.setContentsMargins(0, 0, 0, 0)
+        pg_col.setSpacing(4)
+        self.cit_page_ed = self._labeled_line(pg_col, i18n.t("lbl_ref_page"), str(existing_cit.get("page_or_location") or ""), i18n.t("ph_ref_page"))
+        ayp_row.addLayout(pg_col, 1)
+        citp.addLayout(ayp_row)
 
         lbl_cu = QLabel(i18n.t("lbl_ref_url"))
         lbl_cu.setObjectName("FieldLabel")
@@ -1071,34 +1195,45 @@ class NoteEditorDialog(QDialog):
         start_iso = str(existing_appt.get("start_at") or now_utc.isoformat())
         end_iso = str(existing_appt.get("end_at") or (now_utc + timedelta(hours=1)).isoformat())
 
+        dt_row = QHBoxLayout()
+        dt_row.setContentsMargins(0, 0, 0, 0)
+        dt_row.setSpacing(8)
+        s_col = QVBoxLayout()
+        s_col.setContentsMargins(0, 0, 0, 0)
+        s_col.setSpacing(4)
         lbl_as = QLabel(i18n.t("lbl_appt_start"))
         lbl_as.setObjectName("FieldLabel")
-        ap.addWidget(lbl_as)
+        s_col.addWidget(lbl_as)
         self.appt_start_ed = QDateTimeEdit()
         self.appt_start_ed.setFixedHeight(34)
         self.appt_start_ed.setCalendarPopup(True)
         self.appt_start_ed.setDisplayFormat("yyyy-MM-dd HH:mm")
         self.appt_start_ed.setDateTime(QDateTime.fromString(start_iso[:16].replace("T", " "), "yyyy-MM-dd HH:mm"))
-        ap.addWidget(self.appt_start_ed)
+        s_col.addWidget(self.appt_start_ed)
+        dt_row.addLayout(s_col, 1)
 
+        e_col = QVBoxLayout()
+        e_col.setContentsMargins(0, 0, 0, 0)
+        e_col.setSpacing(4)
         lbl_ae = QLabel(i18n.t("lbl_appt_end"))
         lbl_ae.setObjectName("FieldLabel")
-        ap.addWidget(lbl_ae)
+        e_col.addWidget(lbl_ae)
         self.appt_end_ed = QDateTimeEdit()
         self.appt_end_ed.setFixedHeight(34)
         self.appt_end_ed.setCalendarPopup(True)
         self.appt_end_ed.setDisplayFormat("yyyy-MM-dd HH:mm")
         self.appt_end_ed.setDateTime(QDateTime.fromString(end_iso[:16].replace("T", " "), "yyyy-MM-dd HH:mm"))
-        ap.addWidget(self.appt_end_ed)
-
-        self.chk_appt_all_day = QCheckBox(i18n.t("chk_appt_all_day"))
-        self.chk_appt_all_day.setChecked(bool(existing_appt.get("is_all_day", False)))
-        ap.addWidget(self.chk_appt_all_day)
+        e_col.addWidget(self.appt_end_ed)
+        dt_row.addLayout(e_col, 1)
+        ap.addLayout(dt_row)
 
         self.appt_loc_ed = self._labeled_line(ap, i18n.t("lbl_appt_location"), str(existing_appt.get("location_text") or ""), i18n.t("ph_appt_location"))
 
         st_row = QHBoxLayout()
-        st_row.setSpacing(6)
+        st_row.setSpacing(8)
+        self.chk_appt_all_day = QCheckBox(i18n.t("chk_appt_all_day"))
+        self.chk_appt_all_day.setChecked(bool(existing_appt.get("is_all_day", False)))
+        st_row.addWidget(self.chk_appt_all_day)
         lbl_st = QLabel(i18n.t("lbl_appt_status"))
         lbl_st.setObjectName("FieldLabel")
         st_row.addWidget(lbl_st)
@@ -1152,6 +1287,7 @@ class NoteEditorDialog(QDialog):
         hl.addWidget(d_ed); hl.addWidget(v_ed); hl.addWidget(n_ed, 1); hl.addWidget(b_del)
         entry = (w, d_ed, v_ed, n_ed); self._meter_rows.append(entry); self._meter_host.addWidget(w)
         b_del.clicked.connect(lambda: self._remove_row(self._meter_rows, entry, w))
+        self._refresh_keyboard_nav()
 
     def _build_product_panel(self, body_lay: QVBoxLayout, ex: dict[str, Any]) -> None:
         i18n = self.i18n
@@ -1194,6 +1330,7 @@ class NoteEditorDialog(QDialog):
         hl.addWidget(st_ed, 1); hl.addWidget(pr_ed); hl.addWidget(c_cb); hl.addWidget(dt_ed); hl.addWidget(b_del)
         entry = (w, st_ed, pr_ed, c_cb, dt_ed, note); self._prod_price_rows.append(entry); self._prod_price_host.addWidget(w)
         b_del.clicked.connect(lambda: self._remove_row(self._prod_price_rows, entry, w))
+        self._refresh_keyboard_nav()
 
     def _add_product_spec_row(self, name: str, val: str, unit: str) -> None:
         w = QWidget(); hl = QHBoxLayout(w); hl.setContentsMargins(0, 0, 0, 0); hl.setSpacing(4)
@@ -1204,6 +1341,7 @@ class NoteEditorDialog(QDialog):
         hl.addWidget(n_ed, 1); hl.addWidget(v_ed, 1); hl.addWidget(u_ed); hl.addWidget(b_del)
         entry = (w, n_ed, v_ed, u_ed); self._prod_spec_rows.append(entry); self._prod_spec_host.addWidget(w)
         b_del.clicked.connect(lambda: self._remove_row(self._prod_spec_rows, entry, w))
+        self._refresh_keyboard_nav()
 
     def _build_comparison_panel(self, body_lay: QVBoxLayout, ex: dict[str, Any]) -> None:
         i18n = self.i18n
@@ -1244,6 +1382,7 @@ class NoteEditorDialog(QDialog):
         hl.addWidget(n_ed, 1); hl.addWidget(p_ed); hl.addWidget(c_cb); hl.addWidget(r_ed); hl.addWidget(chk); hl.addWidget(b_del)
         entry = (w, n_ed, p_ed, c_cb, r_ed, chk, product_note_id); self._comp_item_rows.append(entry); self._comp_item_host.addWidget(w)
         b_del.clicked.connect(lambda: self._remove_row(self._comp_item_rows, entry, w))
+        self._refresh_keyboard_nav()
 
     def _add_comp_crit_row(self, crit: str, vals_pipe: str) -> None:
         w = QWidget(); hl = QHBoxLayout(w); hl.setContentsMargins(0, 0, 0, 0); hl.setSpacing(4)
@@ -1253,6 +1392,7 @@ class NoteEditorDialog(QDialog):
         hl.addWidget(c_ed, 1); hl.addWidget(v_ed, 2); hl.addWidget(b_del)
         entry = (w, c_ed, v_ed); self._comp_crit_rows.append(entry); self._comp_crit_host.addWidget(w)
         b_del.clicked.connect(lambda: self._remove_row(self._comp_crit_rows, entry, w))
+        self._refresh_keyboard_nav()
 
     def _build_environment_panel(self, body_lay: QVBoxLayout, ex: dict[str, Any]) -> None:
         i18n = self.i18n
@@ -1312,6 +1452,7 @@ class NoteEditorDialog(QDialog):
         hl.addWidget(n_ed, 1); hl.addWidget(v_ed, 1); hl.addWidget(u_ed); hl.addWidget(r_ed); hl.addWidget(b_del)
         entry = (w, n_ed, v_ed, u_ed, r_ed); self._env_metric_rows.append(entry); self._env_metric_host.addWidget(w)
         b_del.clicked.connect(lambda: self._remove_row(self._env_metric_rows, entry, w))
+        self._refresh_keyboard_nav()
 
     def done(self, result: int) -> None:
         self._closed = True
@@ -1399,6 +1540,7 @@ class NoteEditorDialog(QDialog):
         hl.addWidget(n_ed, 2); hl.addWidget(v_ed); hl.addWidget(u_ed); hl.addWidget(c_ed); hl.addWidget(nt_ed, 1); hl.addWidget(b_del)
         entry = (w, n_ed, v_ed, u_ed, c_ed, nt_ed); self._bio_rows.append(entry); self._bio_host.addWidget(w)
         b_del.clicked.connect(lambda: self._remove_row(self._bio_rows, entry, w))
+        self._refresh_keyboard_nav()
 
     def _on_apply_bio_template(self) -> None:
         tpl = self.bio_tpl_cb.currentData()
@@ -1495,6 +1637,29 @@ class NoteEditorDialog(QDialog):
         lay.addLayout(row)
         return ed
 
+    @classmethod
+    def _labeled_line_pair(
+        cls,
+        lay: QVBoxLayout,
+        first: tuple[str, str, str],
+        second: tuple[str, str, str],
+    ) -> tuple[QLineEdit, QLineEdit]:
+        pair = QHBoxLayout()
+        pair.setContentsMargins(0, 0, 0, 0)
+        pair.setSpacing(8)
+        col_a = QVBoxLayout()
+        col_a.setContentsMargins(0, 0, 0, 0)
+        col_a.setSpacing(4)
+        ed_a = cls._labeled_line(col_a, first[0], first[1], first[2])
+        col_b = QVBoxLayout()
+        col_b.setContentsMargins(0, 0, 0, 0)
+        col_b.setSpacing(4)
+        ed_b = cls._labeled_line(col_b, second[0], second[1], second[2])
+        pair.addLayout(col_a, 1)
+        pair.addLayout(col_b, 1)
+        lay.addLayout(pair)
+        return ed_a, ed_b
+
     # ------------------------------------------------------------------
     # Dynamic Sub-Row Builders
     # ------------------------------------------------------------------
@@ -1519,6 +1684,7 @@ class NoteEditorDialog(QDialog):
         self._phone_rows.append(entry)
         self._phone_host.addWidget(w)
         b_del.clicked.connect(lambda: self._remove_row(self._phone_rows, entry, w))
+        self._refresh_keyboard_nav()
 
     def _add_website_row(self, label: str, url: str) -> None:
         w = QWidget()
@@ -1542,6 +1708,7 @@ class NoteEditorDialog(QDialog):
         self._website_rows.append(entry)
         self._website_host.addWidget(w)
         b_del.clicked.connect(lambda: self._remove_row(self._website_rows, entry, w))
+        self._refresh_keyboard_nav()
 
     def _add_point_row(self, lat: str, lng: str, label: str) -> None:
         w = QWidget()
@@ -1569,6 +1736,7 @@ class NoteEditorDialog(QDialog):
         self._point_rows.append(entry)
         self._point_host.addWidget(w)
         b_del.clicked.connect(lambda: self._remove_row(self._point_rows, entry, w))
+        self._refresh_keyboard_nav()
 
     def _add_custom_detail_row(self, field_name: str, field_value: str) -> None:
         w = QWidget()
@@ -1592,6 +1760,7 @@ class NoteEditorDialog(QDialog):
         self._custom_detail_rows.append(entry)
         self._custom_detail_host.addWidget(w)
         b_del.clicked.connect(lambda: self._remove_row(self._custom_detail_rows, entry, w))
+        self._refresh_keyboard_nav()
 
     def _add_ingredient_row(self, name: str, qty: str, unit: str, splits: int, notes: str) -> None:
         w = QFrame()
@@ -1650,6 +1819,7 @@ class NoteEditorDialog(QDialog):
         self._ingredient_rows.append(entry)
         self._ingredient_host.addWidget(w)
         b_del.clicked.connect(lambda: self._remove_row(self._ingredient_rows, entry, w))
+        self._refresh_keyboard_nav()
 
     def _add_step_row(self, instruction: str, dur_val: str, dur_unit: str) -> None:
         w = QFrame()
@@ -1697,13 +1867,58 @@ class NoteEditorDialog(QDialog):
         self._step_rows.append(entry)
         self._step_host.addWidget(w)
         b_del.clicked.connect(lambda: self._remove_row(self._step_rows, entry, w))
+        self._refresh_keyboard_nav()
 
-    @staticmethod
-    def _remove_row(store: list, entry: tuple, widget: QWidget) -> None:
+    def _remove_row(self, store: list, entry: tuple, widget: QWidget) -> None:
         if entry in store:
             store.remove(entry)
+        widget.hide()
         widget.setParent(None)
         widget.deleteLater()
+        self._refresh_keyboard_nav()
+
+    def _refresh_keyboard_nav(self) -> None:
+        nav = getattr(self, "_kb_nav", None)
+        if nav is not None:
+            nav.refresh()
+
+    def _apply_editor_layout_mode(self, is_compound: bool) -> None:
+        """Use 2 side-by-side columns for compound notes (fits on screen without scrolling) and 1 column for simple notes."""
+        # Detach shared meta panel from its previous column cleanly before re-inserting
+        self._col1_layout.removeWidget(self._meta_panel)
+        self._col2_layout.removeWidget(self._meta_panel)
+
+        if is_compound:
+            self._col2_layout.insertWidget(0, self._meta_panel)
+            self._col2_widget.show()
+        else:
+            insert_idx = max(0, self._col1_layout.count() - 1)
+            self._col1_layout.insertWidget(insert_idx, self._meta_panel)
+            self._col2_widget.hide()
+
+        screen = self.screen() or QApplication.primaryScreen()
+        avail = screen.availableGeometry() if screen is not None else None
+        if is_compound:
+            target_w, target_h = 1060, 660
+            min_w, min_h = 820, 480
+        else:
+            target_w, target_h = 620, 700
+            min_w, min_h = 460, 520
+
+        if avail is not None:
+            max_w = max(460, avail.width() - 48)
+            max_h = max(440, avail.height() - 56)
+            target_w = min(target_w, max_w)
+            target_h = min(target_h, max_h)
+            min_w = min(min_w, max_w)
+            min_h = min(min_h, max_h)
+
+        self.setMinimumSize(min_w, min_h)
+        self.resize(target_w, target_h)
+        if avail is not None and self.isVisible():
+            nx = max(avail.left() + 16, min(self.x(), avail.right() - target_w - 16))
+            ny = max(avail.top() + 16, min(self.y(), avail.bottom() - target_h - 16))
+            self.move(nx, ny)
 
     # ------------------------------------------------------------------
     # Event Handlers (Type Switching, Clipboard, Satellite Map, Images)
@@ -1724,7 +1939,7 @@ class NoteEditorDialog(QDialog):
         self.forum_toolbar.setVisible(is_simple)
         self.body_lbl.setText(self.i18n.t("lbl_note_body" if is_simple else "lbl_compound_title"))
         self.body_ed.setPlaceholderText(self.i18n.t("ph_note_body" if is_simple else "ph_compound_title"))
-        self.body_ed.setFixedHeight(110 if is_simple else 56)
+        self.body_ed.setFixedHeight(110 if is_simple else 52)
 
         self.contact_panel.setVisible(nt == "contact")
         self.location_panel.setVisible(nt == "location")
@@ -1738,7 +1953,9 @@ class NoteEditorDialog(QDialog):
         self.environment_panel.setVisible(nt == "environment")
         self.bio_panel.setVisible(nt == "bio")
         self.engineering_panel.setVisible(nt == "engineering")
+        self._apply_editor_layout_mode(is_compound=not is_simple)
         self._update_word_counter()
+        self._refresh_keyboard_nav()
 
     def _update_word_counter(self) -> None:
         wc = count_words(self.body_ed.toPlainText())
@@ -1862,11 +2079,63 @@ class NoteEditorDialog(QDialog):
             hl.addWidget(b_rm)
             self._img_list_lay.addWidget(row)
         self.btn_add_img.setEnabled(len(self._images) < MAX_IMAGES_PER_NOTE)
+        self._refresh_keyboard_nav()
 
     def _remove_image(self, idx: int) -> None:
         if 0 <= idx < len(self._images):
             self._images.pop(idx)
             self._refresh_images_list()
+
+    # ------------------------------------------------------------------
+    # Suggested Common Tags
+    # ------------------------------------------------------------------
+    def _refresh_tag_suggestions(self) -> None:
+        selected = split_tags(self.tags_ed.text())
+        batch = self._tag_deck.next_batch(
+            size=DEFAULT_SUGGESTION_BATCH_SIZE,
+            exclude=selected,
+            avoid=self._current_suggested_tags,
+        )
+        while self._tag_suggestions_flow.count():
+            item = self._tag_suggestions_flow.takeAt(0)
+            w = item.widget() if item is not None else None
+            if w is not None:
+                w.hide()
+                w.setParent(None)
+                w.deleteLater()
+        self._tag_suggestion_btns.clear()
+        self._current_suggested_tags = list(batch)
+        for tag in batch:
+            chip = QPushButton(f"# {tag}")
+            chip.setObjectName("ToggleChip")
+            chip.setCheckable(True)
+            chip.setAutoDefault(False)
+            chip.setCursor(Qt.PointingHandCursor)
+            chip.setToolTip(self.i18n.t("tip_toggle_suggested_tag", tag=tag))
+            chip.clicked.connect(lambda _=False, tg=tag: self._on_toggle_suggested_tag(tg))
+            self._tag_suggestion_btns[tag] = chip
+            self._tag_suggestions_flow.addWidget(chip)
+        self._sync_tag_suggestion_chips()
+        self._tag_suggestions_flow.invalidate()
+        self._tag_suggestions_host.updateGeometry()
+        self._refresh_keyboard_nav()
+
+    def _on_toggle_suggested_tag(self, tag: str) -> None:
+        current = split_tags(self.tags_ed.text())
+        key = tag.strip().lower()
+        if any(t.lower() == key for t in current):
+            updated = [t for t in current if t.lower() != key]
+        else:
+            updated = [*current, tag]
+        sep = "، " if self.i18n.is_rtl else ", "
+        self.tags_ed.setText(sep.join(updated))
+
+    def _sync_tag_suggestion_chips(self) -> None:
+        active = {t.lower() for t in split_tags(self.tags_ed.text())}
+        for tag, btn in self._tag_suggestion_btns.items():
+            btn.blockSignals(True)
+            btn.setChecked(tag.lower() in active)
+            btn.blockSignals(False)
 
     # ------------------------------------------------------------------
     # Validation & Payload Extraction

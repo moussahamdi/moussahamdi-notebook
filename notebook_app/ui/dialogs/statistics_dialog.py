@@ -21,7 +21,7 @@ from notebook_app.core.i18n import I18n
 from notebook_app.core.theme import NOTE_TYPES, build_qss
 from notebook_app.services.note_service import NoteService
 from notebook_app.ui.components.title_bar import MessengerTitleBar, make_window_shell
-from notebook_app.ui.components.widgets import bidi_text, copy_to_clipboard
+from notebook_app.ui.components.widgets import bidi_text, copy_to_clipboard, install_form_keyboard_nav
 
 
 def build_narrative_statistics(service: NoteService, i18n: I18n) -> str:
@@ -232,3 +232,4 @@ class StatisticsDialog(QDialog):
 
         slay.addLayout(body, 1)
         root.addWidget(shell)
+        install_form_keyboard_nav(self)

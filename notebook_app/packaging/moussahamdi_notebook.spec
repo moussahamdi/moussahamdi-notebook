@@ -1,6 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
 """
-Unified Cross-Platform PyInstaller Spec for MOUSSAHAMDI Notebook 1.5.0 Gold
+Unified Cross-Platform PyInstaller Spec for MOUSSAHAMDI Notebook 1.6.5 Gold
 Supports Windows (.exe), Linux (ELF), and macOS (.app bundle).
 """
 
@@ -21,6 +21,7 @@ datas = [
     (str(APP_DIR / "assets" / "splash_cover.png"), "notebook_app/assets"),
     (str(APP_DIR / "assets" / "brand_wordmark.png"), "notebook_app/assets"),
     (str(REPO_ROOT / "LICENSE.txt"), "."),
+    (str(REPO_ROOT / "USER_GUIDE.md"), "."),
 ]
 
 hiddenimports = [
@@ -32,7 +33,10 @@ hiddenimports = [
     "notebook_app.core.config",
     "notebook_app.core.database",
     "notebook_app.core.i18n",
+    "notebook_app.core.i18n_extra_langs",
+    "notebook_app.core.suggested_tags",
     "notebook_app.core.theme",
+    "notebook_app.core.voice_icons",
     "notebook_app.models",
     "notebook_app.models.base",
     "notebook_app.models.core_models",
@@ -41,10 +45,13 @@ hiddenimports = [
     "notebook_app.services",
     "notebook_app.services.audio_service",
     "notebook_app.services.currency_service",
+    "notebook_app.services.noise_reduction",
     "notebook_app.services.note_service",
     "notebook_app.services.unit_service",
+    "notebook_app.services.usb_sync_service",
     "notebook_app.services.validators",
     "notebook_app.services.weather_service",
+    "notebook_app.services.wireless_share_service",
     "notebook_app.ui",
     "notebook_app.ui.components",
     "notebook_app.ui.components.sketch_canvas",
@@ -58,9 +65,11 @@ hiddenimports = [
     "notebook_app.ui.dialogs.currency_dialog",
     "notebook_app.ui.dialogs.map_picker_dialog",
     "notebook_app.ui.dialogs.note_dialog",
+    "notebook_app.ui.dialogs.quick_voice_dialog",
     "notebook_app.ui.dialogs.search_dialog",
     "notebook_app.ui.dialogs.statistics_dialog",
     "notebook_app.ui.dialogs.unit_converter_dialog",
+    "notebook_app.ui.dialogs.usb_sync_dialog",
     "notebook_app.ui.views",
     "notebook_app.ui.views.main_window",
 ]
@@ -163,12 +172,12 @@ if is_mac:
         name="MOUSSAHAMDI Notebook.app",
         icon=icon_file,
         bundle_identifier="com.moussahamdi.notebook",
-        version="1.5.0",
+        version="1.6.5",
         info_plist={
             "CFBundleDisplayName": "MOUSSAHAMDI Notebook",
             "CFBundleName": "MOUSSAHAMDI Notebook",
-            "CFBundleShortVersionString": "1.5.0",
-            "CFBundleVersion": "1.5.0 Gold",
+            "CFBundleShortVersionString": "1.6.5",
+            "CFBundleVersion": "1.6.5 Gold",
             "NSHumanReadableCopyright": "Copyright (c) Moussa Hamdi — www.moussahamdi.com",
             "NSHighResolutionCapable": True,
             "NSMicrophoneUsageDescription": "MOUSSAHAMDI Notebook uses the microphone to record voice notes and voice comments.",

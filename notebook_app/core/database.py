@@ -198,6 +198,7 @@ class DatabaseManager:
         _ensure_column("forum_sections", "icon", "VARCHAR(16) DEFAULT '📁'")
         _ensure_column("favorite_lists", "parent_id", "INTEGER REFERENCES favorite_lists(id) ON DELETE CASCADE")
         _ensure_column("favorite_lists", "node_kind", "VARCHAR(16) DEFAULT 'page'")
+        _ensure_column("audio_attachments", "icon", "VARCHAR(16) DEFAULT ''")
 
         # Indexes first: the clean-up UPDATEs below must not full-scan a multi-million-row table on every start.
         self._ensure_indexes()
@@ -209,6 +210,10 @@ class DatabaseManager:
                 conn.execute(text("UPDATE notes SET note_type = 'simple' WHERE note_type IS NULL OR note_type = ''"))
             if "favorite_lists" in existing_tables:
                 conn.execute(text("UPDATE favorite_lists SET node_kind = 'page' WHERE node_kind IS NULL OR node_kind = ''"))
+
+        # Ensure bidirectional USB sync metadata (sync_uuid columns, tombstones, delete triggers).
+        from notebook_app.services.usb_sync_service import ensure_sync_schema
+        ensure_sync_schema(self.db_path)
 
     def _ensure_indexes(self) -> None:
         """Create any missing performance index (no-op when they already exist)."""

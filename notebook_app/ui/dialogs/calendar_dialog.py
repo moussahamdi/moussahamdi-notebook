@@ -25,7 +25,7 @@ from notebook_app.core.theme import build_qss
 from notebook_app.services.note_service import NoteService
 from notebook_app.services.validators import SUPPORTED_CALENDAR_VIEWS
 from notebook_app.ui.components.title_bar import MessengerTitleBar, make_window_shell
-from notebook_app.ui.components.widgets import ClickableFrame, FlowLayout, bidi_text, make_empty_state, range_arrow
+from notebook_app.ui.components.widgets import ClickableFrame, FlowLayout, bidi_text, install_form_keyboard_nav, make_empty_state, range_arrow
 
 _AR_MONTHS: tuple[str, ...] = (
     "",
@@ -158,6 +158,7 @@ class CalendarDialog(QDialog):
 
         slay.addLayout(lay, 1)
         root.addWidget(shell)
+        self._kb_nav = install_form_keyboard_nav(self, scroll_area=self.scroll)
         self.reload()
 
     def set_view_mode(self, mode: str) -> None:
@@ -291,6 +292,8 @@ class CalendarDialog(QDialog):
             self._render_hours_view(d)
 
         self._v.addStretch(1)
+        if getattr(self, "_kb_nav", None) is not None:
+            self._kb_nav.refresh()
 
     def _render_year_view(self, d: date) -> None:
         days_in_year = 366 if calendar.isleap(d.year) else 365

@@ -91,12 +91,12 @@ class ThemePalette:
 SUPPORTED_SCHEMES: tuple[str, ...] = ("emerald", "forest", "ocean", "harvest", "terracotta", "royal")
 
 SCHEME_LABELS: dict[str, dict[str, str]] = {
-    "emerald": {"ar": "الزمرد", "en": "Emerald", "fr": "Émeraude", "es": "Esmeralda", "de": "Smaragd", "it": "Smeraldo"},
-    "forest": {"ar": "الزيتون", "en": "Olive", "fr": "Olive", "es": "Olivo", "de": "Olive", "it": "Olivo"},
-    "ocean": {"ar": "الأزرق", "en": "Cobalt", "fr": "Cobalt", "es": "Cobalto", "de": "Kobalt", "it": "Cobalto"},
-    "harvest": {"ar": "الذهبي", "en": "Harvest", "fr": "Doré", "es": "Dorado", "de": "Gold", "it": "Dorato"},
-    "terracotta": {"ar": "الطمي", "en": "Terracotta", "fr": "Terre Cuite", "es": "Terracota", "de": "Terrakotta", "it": "Terra Cotta"},
-    "royal": {"ar": "الملكي", "en": "Royal", "fr": "Royal", "es": "Real", "de": "Indigo", "it": "Indaco"},
+    "emerald": {"ar": "الزمرد", "en": "Emerald", "fr": "Émeraude", "es": "Esmeralda", "de": "Smaragd", "it": "Smeraldo", "zh": "祖母绿", "ja": "エメラルド", "ru": "Изумруд", "tr": "Zümrüt"},
+    "forest": {"ar": "الزيتون", "en": "Olive", "fr": "Olive", "es": "Olivo", "de": "Olive", "it": "Olivo", "zh": "橄榄绿", "ja": "オリーブ", "ru": "Олива", "tr": "Zeytin"},
+    "ocean": {"ar": "الأزرق", "en": "Cobalt", "fr": "Cobalt", "es": "Cobalto", "de": "Kobalt", "it": "Cobalto", "zh": "钴蓝", "ja": "コバルト", "ru": "Кобальт", "tr": "Kobalt"},
+    "harvest": {"ar": "الذهبي", "en": "Harvest", "fr": "Doré", "es": "Dorado", "de": "Gold", "it": "Dorato", "zh": "丰收金", "ja": "ゴールド", "ru": "Золотой", "tr": "Altın"},
+    "terracotta": {"ar": "الطمي", "en": "Terracotta", "fr": "Terre Cuite", "es": "Terracota", "de": "Terrakotta", "it": "Terra Cotta", "zh": "赤陶红", "ja": "テラコッタ", "ru": "Терракота", "tr": "Terrakota"},
+    "royal": {"ar": "الملكي", "en": "Royal", "fr": "Royal", "es": "Real", "de": "Indigo", "it": "Indaco", "zh": "皇家靛", "ja": "ロイヤル", "ru": "Индиго", "tr": "Kraliyet"},
 }
 
 COLOR_SCHEMES: dict[str, dict[str, ThemePalette]] = {
@@ -761,40 +761,47 @@ QLabel#NbKbdHint {
 /* ===== Buttons ===== */
 QPushButton {
     background-color: ${accent}; color: ${accent_fg}; border: 1px solid ${accent}; border-radius: 8px;
-    padding: 5px 14px; font-size: 13px; font-weight: 600;
+    padding: 5px 14px; font-size: 13px; font-weight: 600; outline: none;
 }
 QPushButton:hover { background-color: ${accent_hover}; border-color: ${accent_hover}; }
+QPushButton:focus { border: 2px solid ${text_primary}; padding: 4px 13px; }
 QPushButton:pressed { background-color: ${accent_press}; border-color: ${accent_press}; }
 QPushButton:disabled { background-color: ${bg_hover}; color: ${text_muted}; border-color: ${border_subtle}; }
 QPushButton#SecondaryBtn {
     background-color: ${bg_surface}; color: ${text_primary}; border: 1px solid ${border}; border-radius: 8px;
-    padding: 5px 12px; font-size: 12.5px; font-weight: 600;
+    padding: 5px 12px; font-size: 12.5px; font-weight: 600; outline: none;
 }
 QPushButton#SecondaryBtn:hover { background-color: ${bg_hover}; border-color: ${bstrong}; color: ${text_primary}; }
+QPushButton#SecondaryBtn:focus { border: 2px solid ${accent}; background-color: ${bg_hover}; color: ${text_primary}; padding: 4px 11px; }
 QPushButton#SecondaryBtn:pressed { background-color: ${accent_soft}; border-color: ${accent}; color: ${accent}; }
 QPushButton#SecondaryBtn:disabled { background-color: ${bg_surface_alt}; color: ${text_muted}; border-color: ${border_subtle}; }
 QPushButton#DangerBtn {
     background-color: transparent; color: ${danger}; border: 1px solid transparent; border-radius: 8px;
-    padding: 5px 10px; font-size: 12.5px; font-weight: 700;
+    padding: 5px 10px; font-size: 12.5px; font-weight: 700; outline: none;
 }
 QPushButton#DangerBtn:hover { background-color: ${danger_soft}; border-color: ${danger_soft}; }
+QPushButton#DangerBtn:focus { background-color: ${danger_soft}; border: 2px solid ${danger}; padding: 4px 9px; }
 QPushButton#IconBtn {
     background-color: transparent; color: ${text_secondary}; border: 1px solid transparent; border-radius: 8px;
-    padding: 0px; font-size: 13px; font-weight: 600;
+    padding: 0px; font-size: 13px; font-weight: 600; outline: none;
 }
 QPushButton#IconBtn:hover { background-color: ${bg_hover}; color: ${text_primary}; }
+QPushButton#IconBtn:focus { border: 2px solid ${accent}; background-color: ${bg_hover}; color: ${text_primary}; }
 QPushButton#IconBtn:checked { background-color: ${accent_soft}; color: ${accent}; }
 QPushButton#IconDangerBtn {
     background-color: transparent; color: ${text_muted}; border: 1px solid transparent; border-radius: 8px;
-    padding: 0px; font-size: 12.5px; font-weight: 700;
+    padding: 0px; font-size: 12.5px; font-weight: 700; outline: none;
 }
 QPushButton#IconDangerBtn:hover { background-color: ${danger_soft}; color: ${danger}; }
+QPushButton#IconDangerBtn:focus { border: 2px solid ${danger}; background-color: ${danger_soft}; color: ${danger}; }
 QPushButton#ToggleChip {
     background-color: ${bg_card_glass}; color: ${text_secondary}; border: 1px solid ${border}; border-radius: 14px;
-    padding: 0px 12px; min-height: 26px; max-height: 28px; font-size: 12px; font-weight: 600;
+    padding: 0px 12px; min-height: 26px; max-height: 28px; font-size: 12px; font-weight: 600; outline: none;
 }
 QPushButton#ToggleChip:hover { background-color: ${bg_hover}; border-color: ${bstrong}; color: ${text_primary}; }
+QPushButton#ToggleChip:focus { border: 2px solid ${accent}; background-color: ${bg_hover}; color: ${text_primary}; }
 QPushButton#ToggleChip:checked { background-color: ${accent_soft}; color: ${accent}; border: 1px solid ${accent}; font-weight: 700; }
+QPushButton#ToggleChip:checked:focus { border: 2px solid ${text_primary}; background-color: ${accent_soft}; color: ${accent}; }
 QPushButton#ChipScrollBtn {
     background-color: ${bg_card_glass}; color: ${text_secondary}; border: 1px solid ${border}; border-radius: 13px;
     padding: 0px; font-size: 13px; font-weight: 700;
@@ -862,11 +869,12 @@ QComboBox QAbstractItemView {
     background-color: ${bg_surface}; color: ${text_primary}; border: 1px solid ${bstrong}; border-radius: 0px;
     padding: 4px; outline: 0px; selection-background-color: ${accent_soft}; selection-color: ${accent};
 }
-QCheckBox { spacing: 8px; font-size: 13px; font-weight: 500; color: ${text_primary}; }
+QCheckBox { spacing: 8px; font-size: 13px; font-weight: 500; color: ${text_primary}; outline: none; }
+QCheckBox:focus { color: ${accent}; }
 QCheckBox::indicator {
     width: 18px; height: 18px; background-color: ${bg_input}; border: 1.5px solid ${bstrong}; border-radius: 4px;
 }
-QCheckBox::indicator:hover { border-color: ${accent}; }
+QCheckBox::indicator:hover, QCheckBox:focus::indicator { border: 2px solid ${accent}; }
 QCheckBox::indicator:checked { background-color: ${accent}; border-color: ${accent}; ${check_css} }
 
 /* ===== Menus ===== */
@@ -1258,6 +1266,13 @@ QPushButton#AudioPlayBtn {
     padding: 0px; font-size: 12px; font-weight: 700;
 }
 QPushButton#AudioPlayBtn:hover { background-color: ${accent_hover}; }
+QLabel#VoiceIconBadge {
+    background-color: ${accent_soft}; border: 1px solid ${border}; border-radius: 8px;
+    font-size: 18px; padding: 1px;
+}
+QFrame#HomeVoiceSyncBanner {
+    background-color: ${bg_surface}; border: 1px solid ${border}; border-radius: 12px;
+}
 QSlider#RadioSeekSlider::groove:horizontal, QSlider#RadioVolSlider::groove:horizontal {
     background-color: ${border}; height: 4px; border-radius: 4px;
 }

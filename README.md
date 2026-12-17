@@ -1,4 +1,4 @@
-# MOUSSAHAMDI Notebook 1.5.0 Gold
+# MOUSSAHAMDI Notebook 1.6.5 Gold
 
 **تطبيق سطح مكتب مجاني ومستقل لتنظيم المعرفة والملاحظات بأسلوب المنتديات (Python + PySide6 + SQLAlchemy + SQLite)**  
 **Official Website:** https://www.moussahamdi.com  
@@ -8,7 +8,7 @@
 
 ## نظرة عامة | Overview
 
-**MOUSSAHAMDI Notebook 1.5.0 Gold** هو تطبيق سطح مكتب متعدد المنصات (`Windows`, `Linux`, `macOS`) مبني بهيكلة **Clean Code & OOP** ويدعم **13 نوعًا متخصصًا من الملاحظات** و**6 لغات** (`العربية RTL`، الإنجليزية، الفرنسية، الإسبانية، الألمانية، الإيطالية) و**12 سمة لونية** متوافقة مع WCAG، مع محرك SQLite مفهرس (WAL + 31 فهرسًا) يتعامل بسلاسة مع مئات الآلاف وملايين الملاحظات دون بطء.
+**MOUSSAHAMDI Notebook 1.6.5 Gold** هو تطبيق سطح مكتب متعدد المنصات (`Windows`, `Linux`, `macOS`) مبني بهيكلة **Clean Code & OOP** ويدعم **13 نوعًا متخصصًا من الملاحظات** و**6 لغات** (`العربية RTL`، الإنجليزية، الفرنسية، الإسبانية، الألمانية، الإيطالية) و**12 سمة لونية** متوافقة مع WCAG، مع محرك SQLite مفهرس (WAL + 31 فهرسًا) يتعامل بسلاسة مع مئات الآلاف وملايين الملاحظات دون بطء.
 
 ### أبرز المزايا
 - **13 نوعًا من الملاحظات:** البسيطة، جهات الاتصال، المواقع والخرائط التفاعلية (نقاط/مسارات/مضلعات وحساب المساحة)، الروابط المرجعية، الاقتباسات والمراجع، الإجراءات والخطوات، المواعيد مع **تقويم بـ 6 طرق عرض**، العدادات، المنتجات وتاريخ الأسعار، المقارنات متعددة العملات، البيئة (طقس/مياه/تربة)، التجارب الحيوية والقوالب، والكروكي الهندسي 2D/3D.
@@ -24,7 +24,7 @@
 
 ### شاشة الترحيب | Splash Screen
 <p align="center">
-  <img src="docs/screenshots/01_splash_screen.jpg" alt="MOUSSAHAMDI Notebook 1.5.0 Gold — Splash Screen" width="760" />
+  <img src="docs/screenshots/01_splash_screen.jpg" alt="MOUSSAHAMDI Notebook 1.6.5 Gold — Splash Screen" width="760" />
 </p>
 
 ### الواجهة الرئيسية وطيّ الأقسام المتعدد والتبويبات الجانبية | Home, Collapsible Sections & Persistent Tabs
@@ -67,7 +67,7 @@
 ```text
 moussahamdi-notebook/
 ├── main.py                              # نقطة الدخول المختصرة (CLI Entry Point)
-├── pyproject.toml                       # تعريف الحزمة (v1.5.0)
+├── pyproject.toml                       # تعريف الحزمة (v1.6.5)
 ├── requirements.txt                     # المتطلبات الأساسية
 ├── LICENSE.txt                          # رخصة الإصدار المجاني الذهبي
 ├── CHANGELOG.md                         # سجل التغييرات الكامل
@@ -105,7 +105,7 @@ moussahamdi-notebook/
 │       ├── seed_stress_200k.py          # توليد 200 ألف ملاحظة لاختبار الإجهاد
 │       └── benchmark_10m.py             # اختبار حمل 10 مليون ملاحظة وقياس أداء SQL
 ├── docs/
-│   └── screenshots/                     # لقطات شاشة الإصدار 1.5.0 Gold
+│   └── screenshots/                     # لقطات شاشة الإصدار 1.6.5 Gold
 └── tests/
     ├── test_notebook_app.py             # الاختبارات الآلية الشاملة (12 مجموعة اختبار)
     └── test_performance_and_rtl.py      # اختبارات الأداء والفهارس وRTL (14 اختبارًا)

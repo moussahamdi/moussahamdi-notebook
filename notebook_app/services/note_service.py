@@ -10,13 +10,16 @@ import shutil
 import textwrap
 import urllib.request
 import uuid
+import wave
+import zipfile
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
-from typing import Any
+from pathlib import Path, PurePosixPath
+from typing import Any, Sequence
 
 from sqlalchemy import Integer, String, Text, and_, cast, func, or_, select, union_all
 
 from notebook_app.core.database import DatabaseManager
+from notebook_app.core.voice_icons import fallback_voice_icon, pick_random_voice_icon
 from notebook_app.models import (
     AppointmentProfile,
     AppSetting,
@@ -202,7 +205,7 @@ def _text_columns(model):
 
 
 class NoteService:
-    """High-level domain service for MOUSSAHAMDI Notebook 1.5.0 Gold."""
+    """High-level domain service for MOUSSAHAMDI Notebook 1.6.5 Gold."""
 
     def __init__(self, db: DatabaseManager):
         self.db = db
@@ -422,8 +425,23 @@ class NoteService:
             "updated_at": self._format_ts(c.updated_at or c.created_at),
         }
 
+    def _pick_fresh_voice_icon(self, session) -> str:
+        """Choose a random distinctive voice icon avoiding the most recent 12 clips."""
+        recent = [
+            ic
+            for ic in session.scalars(
+                select(AudioAttachment.icon)
+                .where(AudioAttachment.icon != "")
+                .order_by(AudioAttachment.created_at.desc(), AudioAttachment.id.desc())
+                .limit(12)
+            ).all()
+            if ic
+        ]
+        return pick_random_voice_icon(avoid=recent)
+
     def _serialize_audio(self, a: AudioAttachment) -> dict[str, Any]:
         full_p = self.db.audio_dir / a.filename
+        icon = (getattr(a, "icon", "") or "").strip() or fallback_voice_icon(a.id or a.filename)
         return {
             "id": int(a.id),
             "note_id": int(a.note_id),
@@ -431,6 +449,7 @@ class NoteService:
             "filename": a.filename,
             "path": str(full_p),
             "title": a.title or "",
+            "icon": icon,
             "duration_ms": int(a.duration_ms or 0),
             "created_at": self._format_ts(a.created_at),
         }
@@ -1361,7 +1380,7 @@ class NoteService:
         return {"code": c, "rate_to_usd": r, "is_manual": True, "updated_at": self._format_ts(now)}
 
     def refresh_rates_online(self, timeout: int = 6) -> dict[str, Any]:
-        req = urllib.request.Request("https://open.er-api.com/v6/latest/USD", headers={"User-Agent": "MOUSSAHAMDI-Notebook/1.5.0"})
+        req = urllib.request.Request("https://open.er-api.com/v6/latest/USD", headers={"User-Agent": "MOUSSAHAMDI-Notebook/1.6.5"})
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             payload = json.loads(resp.read().decode("utf-8"))
         raw_rates = payload.get("rates") if isinstance(payload, dict) else None
@@ -1939,10 +1958,20 @@ class NoteService:
         if section_id is not None:
             conds.append(Note.section_id == int(section_id))
         if allowed:
-            if "simple" in allowed:
-                conds.append(or_(Note.note_type.in_(sorted(allowed)), Note.note_type.is_(None), Note.note_type == ""))
-            else:
-                conds.append(Note.note_type.in_(sorted(allowed)))
+            want_voice = "voice" in allowed
+            other_types = allowed - {"voice"}
+            type_clauses = []
+            if want_voice:
+                type_clauses.append(Note.id.in_(select(AudioAttachment.note_id)))
+            if other_types:
+                if "simple" in other_types:
+                    type_clauses.append(or_(Note.note_type.in_(sorted(other_types)), Note.note_type.is_(None), Note.note_type == ""))
+                else:
+                    type_clauses.append(Note.note_type.in_(sorted(other_types)))
+            if len(type_clauses) == 1:
+                conds.append(type_clauses[0])
+            elif type_clauses:
+                conds.append(or_(*type_clauses))
         if filter_mode == "pinned":
             conds.append(Note.is_pinned.is_(True))
         elif filter_mode == "general":
@@ -2505,6 +2534,7 @@ class NoteService:
                         comment_id=int(c.id),
                         filename=fn,
                         title=(audio_title or "").strip() or stem,
+                        icon=self._pick_fresh_voice_icon(s),
                         duration_ms=max(0, int(audio_duration_ms or 0)),
                         created_at=now,
                     )
@@ -2861,6 +2891,7 @@ class NoteService:
         *,
         comment_id: int | None = None,
         title: str = "",
+        icon: str | None = None,
         duration_ms: int = 0,
     ) -> dict[str, Any]:
         src = Path(source_path).expanduser()
@@ -2881,11 +2912,13 @@ class NoteService:
                 fn, stem, created_file = self._prepare_audio_file(src)
                 if created_file:
                     copied_fn = fn
+                chosen_icon = (icon or "").strip() or self._pick_fresh_voice_icon(s)
                 au = AudioAttachment(
                     note_id=int(note_id),
                     comment_id=int(comment_id) if comment_id is not None else None,
                     filename=fn,
                     title=(title or "").strip() or stem,
+                    icon=chosen_icon,
                     duration_ms=max(0, int(duration_ms or 0)),
                     created_at=now,
                 )
@@ -2899,6 +2932,74 @@ class NoteService:
                 except OSError:
                     pass
             raise
+
+    def update_audio_icon(self, audio_id: int, icon: str | None = None) -> dict[str, Any] | None:
+        """Assign a specific or fresh random visual icon to an existing voice clip."""
+        with self.db.session() as s:
+            au = s.get(AudioAttachment, int(audio_id))
+            if au is None:
+                return None
+            new_icon = (icon or "").strip() or self._pick_fresh_voice_icon(s)
+            au.icon = new_icon
+            s.flush()
+            return self._serialize_audio(au)
+
+    def create_quick_voice_note(
+        self,
+        source_path: str | Path,
+        *,
+        duration_ms: int = 0,
+        section_id: int | None = None,
+        title: str = "",
+        icon: str | None = None,
+        section_name: str = "Voice Notes",
+    ) -> dict[str, Any]:
+        """Create a standalone voice note with zero typing required and a random visual icon."""
+        with self.db.session() as s:
+            chosen_icon = (icon or "").strip() or self._pick_fresh_voice_icon(s)
+            target_sec_id: int | None = None
+            if section_id is not None:
+                sec = s.get(ForumSection, int(section_id))
+                if sec is not None and sec.accepts_notes:
+                    target_sec_id = int(sec.id)
+            if target_sec_id is None:
+                first_acc = s.scalars(
+                    select(ForumSection)
+                    .where(ForumSection.accepts_notes.is_(True))
+                    .order_by(ForumSection.sort_order.asc(), ForumSection.id.asc())
+                    .limit(1)
+                ).first()
+                if first_acc is not None:
+                    target_sec_id = int(first_acc.id)
+
+        if target_sec_id is None:
+            created_sec = self.create_section(
+                name=(section_name or "").strip() or "Voice Notes",
+                description="",
+                parent_id=None,
+                accepts_notes=True,
+                icon="🎙️",
+            )
+            target_sec_id = int(created_sec["id"])
+
+        clean_title = (title or "").strip() or "Voice Note"
+        ts_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+        body = f"{chosen_icon} {clean_title} — {ts_str}"
+        note = self.create_note(
+            body=body,
+            section_id=target_sec_id,
+            note_type="simple",
+            icon=chosen_icon,
+            tags="voice",
+        )
+        audio = self.add_audio_attachment(
+            note["id"],
+            source_path,
+            title=clean_title,
+            icon=chosen_icon,
+            duration_ms=duration_ms,
+        )
+        return {"note": note, "audio": audio, "icon": chosen_icon}
 
     def list_audio_attachments(
         self,
@@ -2973,6 +3074,341 @@ class NoteService:
                 item["comment_excerpt"] = first_n_words(cm.body, 12) if cm else ""
                 feed.append(item)
             return feed
+
+    _SUPPORTED_AUDIO_EXTS: tuple[str, ...] = (".wav", ".mp3", ".m4a", ".ogg", ".flac")
+    _VOICE_ARCHIVE_FORMAT: str = "moussahamdi_voice_notes_v1"
+    _MAX_IMPORT_AUDIO_BYTES: int = 200 * 1024 * 1024
+
+    @staticmethod
+    def _probe_wav_duration_ms(path: Path) -> int:
+        if path.suffix.lower() != ".wav" or not path.is_file():
+            return 0
+        try:
+            with wave.open(str(path), "rb") as wf:
+                sr = wf.getframerate()
+                if sr > 0:
+                    return int(round((wf.getnframes() / float(sr)) * 1000.0))
+        except Exception:
+            pass
+        return 0
+
+    @classmethod
+    def _safe_zip_member(cls, name: str) -> PurePosixPath | None:
+        raw = (name or "").replace("\\", "/")
+        if not raw or raw.startswith("/"):
+            return None
+        pp = PurePosixPath(raw)
+        if pp.is_absolute() or ".." in pp.parts or not pp.parts:
+            return None
+        if ":" in pp.parts[0]:
+            return None
+        return pp
+
+    @staticmethod
+    def _ensure_valid_simple_body(text: str, fallback_title: str = "") -> str:
+        clean = (text or "").strip()
+        if not clean:
+            clean = f"🎙️ {(fallback_title or 'Voice Note').strip()}"
+        if count_words(clean) < 2:
+            clean = f"🎙️ {clean}"
+        if count_words(clean) < 2:
+            clean = f"🎙️ Voice {clean}"
+        words = clean.split()
+        if len(words) > 250:
+            clean = " ".join(words[:250])
+        return clean
+
+    def _resolve_import_section(self, section_id: int | None, section_name: str = "", section_icon: str = "🎙️") -> int:
+        accepting = self.list_note_accepting_sections()
+        if section_id is not None and any(int(s["id"]) == int(section_id) for s in accepting):
+            return int(section_id)
+        wanted = (section_name or "").strip().lower()
+        if wanted:
+            for s in accepting:
+                if str(s.get("name") or "").strip().lower() == wanted:
+                    return int(s["id"])
+        if accepting:
+            return int(accepting[0]["id"])
+        created = self.create_section(
+            name=(section_name or "").strip() or "Voice Notes",
+            icon=(section_icon or "").strip() or "🎙️",
+            accepts_notes=True,
+        )
+        return int(created["id"])
+
+    def export_audio_clip(self, audio_id: int, target_file: Path | str) -> dict[str, Any]:
+        """Export a single voice attachment file to `target_file`."""
+        with self.db.session() as s:
+            au = s.get(AudioAttachment, int(audio_id))
+            if au is None:
+                raise ValueError("AUDIO_NOT_FOUND")
+            ser = self._serialize_audio(au)
+        src = Path(ser["path"])
+        if not src.exists() or not src.is_file():
+            raise ValueError("AUDIO_FILE_NOT_FOUND")
+        out_path = Path(target_file).expanduser()
+        if not out_path.suffix:
+            out_path = out_path.with_suffix(src.suffix or ".wav")
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            same = src.resolve() == out_path.resolve()
+        except OSError:
+            same = False
+        if not same:
+            shutil.copy2(src, out_path)
+        return {"audio_id": int(audio_id), "export_file": str(out_path), "title": ser["title"]}
+
+    def export_voice_notes(self, target_zip: Path | str) -> dict[str, Any]:
+        """Export all voice notes & voice comments into a portable .zip archive with manifest.json."""
+        out_path = Path(target_zip).expanduser()
+        if out_path.suffix.lower() != ".zip":
+            out_path = out_path.with_suffix(".zip")
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+
+        with self.db.session() as s:
+            rows = s.scalars(
+                select(AudioAttachment).order_by(AudioAttachment.created_at.asc(), AudioAttachment.id.asc())
+            ).all()
+            note_ids = sorted({int(a.note_id) for a in rows})
+            comment_ids = sorted({int(a.comment_id) for a in rows if a.comment_id is not None})
+            notes_map: dict[int, Note] = {}
+            for i in range(0, len(note_ids), _IN_CHUNK):
+                for n in s.scalars(select(Note).where(Note.id.in_(note_ids[i:i + _IN_CHUNK]))).all():
+                    notes_map[int(n.id)] = n
+            sec_ids = sorted({int(n.section_id) for n in notes_map.values() if n.section_id is not None})
+            sec_map: dict[int, tuple[str, str]] = {}
+            for i in range(0, len(sec_ids), _IN_CHUNK):
+                for sid, nm, ic in s.execute(
+                    select(ForumSection.id, ForumSection.name, ForumSection.icon).where(ForumSection.id.in_(sec_ids[i:i + _IN_CHUNK]))
+                ).all():
+                    sec_map[int(sid)] = (str(nm or ""), str(ic or "📁"))
+            comments_map: dict[int, NoteComment] = {}
+            for i in range(0, len(comment_ids), _IN_CHUNK):
+                for c in s.scalars(select(NoteComment).where(NoteComment.id.in_(comment_ids[i:i + _IN_CHUNK]))).all():
+                    comments_map[int(c.id)] = c
+
+            clips_meta: list[dict[str, Any]] = []
+            files_to_pack: list[tuple[Path, str]] = []
+            exported_note_ids: set[int] = set()
+            for idx, a in enumerate(rows, start=1):
+                src = self.db.audio_dir / Path(a.filename).name
+                if not src.exists() or not src.is_file():
+                    continue
+                ext = src.suffix.lower() or ".wav"
+                safe_stem = "".join(ch if (ch.isalnum() or ch in ("-", "_")) else "_" for ch in src.stem)[:40] or "voice"
+                arc_name = f"audio/{idx:04d}_{safe_stem}{ext}"
+                n = notes_map.get(int(a.note_id))
+                cm = comments_map.get(int(a.comment_id)) if a.comment_id is not None else None
+                sec_name, sec_icon = sec_map.get(int(n.section_id), ("", "📁")) if (n and n.section_id) else ("", "📁")
+                exported_note_ids.add(int(a.note_id))
+                files_to_pack.append((src, arc_name))
+                clips_meta.append({
+                    "audio_id": int(a.id),
+                    "note_id": int(a.note_id),
+                    "note_body": str(n.body or "") if n else "",
+                    "note_icon": str(n.icon or "🎙️") if n else "🎙️",
+                    "note_tags": str(n.tags or "") if n else "",
+                    "note_is_pinned": bool(n.is_pinned) if n else False,
+                    "section_name": sec_name,
+                    "section_icon": sec_icon,
+                    "comment_id": int(a.comment_id) if a.comment_id is not None else None,
+                    "comment_body": str(cm.body or "") if cm else "",
+                    "comment_icon": str(cm.icon or "🎙️") if cm else "🎙️",
+                    "title": str(a.title or src.stem),
+                    "filename": src.name,
+                    "archive_path": arc_name,
+                    "duration_ms": int(a.duration_ms or 0),
+                    "created_at": a.created_at.isoformat() if a.created_at else "",
+                })
+
+        manifest = {
+            "format": self._VOICE_ARCHIVE_FORMAT,
+            "exported_at": datetime.now(timezone.utc).isoformat(),
+            "clips_count": len(clips_meta),
+            "notes_count": len(exported_note_ids),
+            "clips": clips_meta,
+        }
+        with zipfile.ZipFile(out_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
+            for src, arc_name in files_to_pack:
+                zf.write(src, arcname=arc_name)
+        return {
+            "clips_count": len(clips_meta),
+            "notes_count": len(exported_note_ids),
+            "export_file": str(out_path),
+        }
+
+    def import_voice_notes(
+        self,
+        source_paths: Path | str | Sequence[Path | str],
+        *,
+        section_id: int | None = None,
+        default_title: str = "",
+    ) -> dict[str, Any]:
+        """Import voice notes from an exported .zip archive or one/more standalone audio files."""
+        if isinstance(source_paths, (str, Path)):
+            paths = [Path(source_paths).expanduser()]
+        else:
+            paths = [Path(p).expanduser() for p in source_paths]
+
+        imported_clips = 0
+        imported_note_ids: list[int] = []
+
+        for src in paths:
+            if not src.exists() or not src.is_file():
+                continue
+            ext = src.suffix.lower()
+            if ext == ".zip":
+                res = self._import_voice_zip(src, section_id=section_id, default_title=default_title)
+                imported_clips += res["clips_count"]
+                imported_note_ids.extend(res["note_ids"])
+            elif ext in self._SUPPORTED_AUDIO_EXTS:
+                sid = self._resolve_import_section(section_id)
+                stem = src.stem.strip() or (default_title or "Voice Note")
+                body = self._ensure_valid_simple_body(f"🎙️ {stem}", stem)
+                dur = self._probe_wav_duration_ms(src)
+                note = self.create_note(body=body, section_id=sid, icon="🎙️")
+                self.add_audio_attachment(note["id"], src, title=stem, duration_ms=dur)
+                imported_clips += 1
+                imported_note_ids.append(int(note["id"]))
+
+        return {
+            "clips_count": imported_clips,
+            "notes_count": len(imported_note_ids),
+            "note_ids": imported_note_ids,
+        }
+
+    def _import_voice_zip(
+        self,
+        zip_path: Path,
+        *,
+        section_id: int | None = None,
+        default_title: str = "",
+    ) -> dict[str, Any]:
+        imported_clips = 0
+        imported_note_ids: list[int] = []
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            info_by_norm: dict[str, zipfile.ZipInfo] = {}
+            for info in zf.infolist():
+                if info.is_dir():
+                    continue
+                safe = self._safe_zip_member(info.filename)
+                if safe is not None:
+                    info_by_norm[safe.as_posix()] = info
+
+            manifest: dict[str, Any] | None = None
+            if "manifest.json" in info_by_norm:
+                try:
+                    raw_m = zf.read(info_by_norm["manifest.json"])
+                    parsed = json.loads(raw_m.decode("utf-8"))
+                    if isinstance(parsed, dict) and parsed.get("format") == self._VOICE_ARCHIVE_FORMAT and isinstance(parsed.get("clips"), list):
+                        manifest = parsed
+                except Exception:
+                    manifest = None
+
+            if manifest is not None:
+                # Preserve original grouping by note_id (and comments within each note)
+                grouped: dict[str, list[dict[str, Any]]] = {}
+                for idx, entry in enumerate(manifest["clips"]):
+                    if not isinstance(entry, dict):
+                        continue
+                    arc = self._safe_zip_member(str(entry.get("archive_path") or ""))
+                    if arc is None or arc.as_posix() not in info_by_norm:
+                        continue
+                    zinfo = info_by_norm[arc.as_posix()]
+                    if arc.suffix.lower() not in self._SUPPORTED_AUDIO_EXTS or zinfo.file_size > self._MAX_IMPORT_AUDIO_BYTES:
+                        continue
+                    gkey = f"note:{entry['note_id']}" if entry.get("note_id") is not None else f"clip:{idx}"
+                    grouped.setdefault(gkey, []).append(entry)
+
+                for _gkey, entries in grouped.items():
+                    head = entries[0]
+                    sid = self._resolve_import_section(
+                        section_id,
+                        section_name=str(head.get("section_name") or ""),
+                        section_icon=str(head.get("section_icon") or "🎙️"),
+                    )
+                    note_body = self._ensure_valid_simple_body(
+                        str(head.get("note_body") or ""),
+                        str(head.get("title") or default_title or "Voice Note"),
+                    )
+                    note = self.create_note(
+                        body=note_body,
+                        tags=str(head.get("note_tags") or ""),
+                        is_pinned=bool(head.get("note_is_pinned", False)),
+                        section_id=sid,
+                        icon=str(head.get("note_icon") or "🎙️")[:16] or "🎙️",
+                    )
+                    new_nid = int(note["id"])
+                    imported_note_ids.append(new_nid)
+                    comment_map: dict[Any, int] = {}
+
+                    for entry in entries:
+                        arc = self._safe_zip_member(str(entry.get("archive_path") or ""))
+                        if arc is None or arc.as_posix() not in info_by_norm:
+                            continue
+                        zinfo = info_by_norm[arc.as_posix()]
+                        ext = arc.suffix.lower() or ".wav"
+                        dest_fn = f"audio_{uuid.uuid4().hex[:12]}{ext}"
+                        dest_path = self.db.audio_dir / dest_fn
+                        dest_path.write_bytes(zf.read(zinfo))
+                        try:
+                            dur = int(entry.get("duration_ms") or 0) or self._probe_wav_duration_ms(dest_path)
+                            title = str(entry.get("title") or arc.stem).strip() or arc.stem
+                            old_cid = entry.get("comment_id")
+                            target_cid: int | None = None
+                            if old_cid is not None:
+                                if old_cid not in comment_map:
+                                    cm_body = str(entry.get("comment_body") or "").strip()
+                                    cm_icon = str(entry.get("comment_icon") or "🎙️")[:16] or "🎙️"
+                                    cm = self.add_comment(
+                                        new_nid,
+                                        cm_body,
+                                        icon=cm_icon,
+                                        audio_path=dest_path,
+                                        audio_duration_ms=dur,
+                                        audio_title=title,
+                                    )
+                                    comment_map[old_cid] = int(cm["id"])
+                                    imported_clips += 1
+                                    continue
+                                target_cid = comment_map[old_cid]
+                            self.add_audio_attachment(
+                                new_nid,
+                                dest_path,
+                                comment_id=target_cid,
+                                title=title,
+                                duration_ms=dur,
+                            )
+                            imported_clips += 1
+                        except Exception:
+                            dest_path.unlink(missing_ok=True)
+                            raise
+            else:
+                # Plain zip archive containing audio files directly
+                sid = self._resolve_import_section(section_id)
+                for norm_name in sorted(info_by_norm.keys()):
+                    zinfo = info_by_norm[norm_name]
+                    pp = PurePosixPath(norm_name)
+                    ext = pp.suffix.lower()
+                    if ext not in self._SUPPORTED_AUDIO_EXTS or zinfo.file_size > self._MAX_IMPORT_AUDIO_BYTES:
+                        continue
+                    dest_fn = f"audio_{uuid.uuid4().hex[:12]}{ext}"
+                    dest_path = self.db.audio_dir / dest_fn
+                    dest_path.write_bytes(zf.read(zinfo))
+                    try:
+                        stem = pp.stem.strip() or (default_title or "Voice Note")
+                        dur = self._probe_wav_duration_ms(dest_path)
+                        body = self._ensure_valid_simple_body(f"🎙️ {stem}", stem)
+                        note = self.create_note(body=body, section_id=sid, icon="🎙️")
+                        self.add_audio_attachment(note["id"], dest_path, title=stem, duration_ms=dur)
+                        imported_note_ids.append(int(note["id"]))
+                        imported_clips += 1
+                    except Exception:
+                        dest_path.unlink(missing_ok=True)
+                        raise
+
+        return {"clips_count": imported_clips, "note_ids": imported_note_ids}
 
     def comprehensive_stats(self, page_size: int | None = None) -> dict[str, int]:
         ver = self.db.data_version
@@ -3075,9 +3511,12 @@ class NoteService:
         out_path.parent.mkdir(parents=True, exist_ok=True)
         export_img_dir = out_path.parent / "images"
         export_img_dir.mkdir(parents=True, exist_ok=True)
+        export_audio_dir = out_path.parent / "audio"
 
         exported_images: list[str] = []
         seen_images: set[str] = set()
+        exported_audio: list[str] = []
+        seen_audio: set[str] = set()
         count = 0
 
         def _prepare(r: dict[str, Any]) -> dict[str, Any]:
@@ -3098,6 +3537,24 @@ class NoteService:
                         exported_images.append(fn)
                     rel_list.append(im["export_rel_path"])
             r["exported_images"] = rel_list
+            audio_rel_list: list[str] = []
+            for au in r.get("audio_attachments") or []:
+                src_a = Path(au["path"])
+                if src_a.exists() and src_a.is_file():
+                    fn_a = Path(au["filename"]).name
+                    dst_a = export_audio_dir / fn_a
+                    if fn_a not in seen_audio:
+                        export_audio_dir.mkdir(parents=True, exist_ok=True)
+                        try:
+                            same_a = src_a.resolve() == dst_a.resolve()
+                        except OSError:
+                            same_a = False
+                        if not same_a:
+                            shutil.copy2(src_a, dst_a)
+                        seen_audio.add(fn_a)
+                        exported_audio.append(fn_a)
+                    audio_rel_list.append(f"audio/{fn_a}")
+            r["exported_audio"] = audio_rel_list
             return r
 
         if out_path.suffix.lower() == ".json":
@@ -3140,7 +3597,14 @@ class NoteService:
                         " | ".join(r.get("exported_images") or []), r["updated_at"],
                     ])
                     count += 1
-        return {"notes_count": count, "images_count": len(exported_images), "images_dir": str(export_img_dir), "export_file": str(out_path)}
+        return {
+            "notes_count": count,
+            "images_count": len(exported_images),
+            "audio_count": len(exported_audio),
+            "images_dir": str(export_img_dir),
+            "audio_dir": str(export_audio_dir),
+            "export_file": str(out_path),
+        }
 
     def get_setting(self, key: str, default: str = "") -> str:
         with self.db.session() as s:
@@ -3163,7 +3627,7 @@ class NoteService:
         sec_general = self.create_section(name="الملاحظات العامة", description="قسم الملاحظات العامة واليومية المنظمة.", parent_id=cat_general["id"], accepts_notes=True, icon="📝")
         sec_projects = self.create_section(name="المشاريع والمتابعة", description="قسم مخصص لمتابعة المهام والأفكار والتطوير.", parent_id=cat_general["id"], accepts_notes=True, icon="🎯")
         samples = [
-            (sec_general["id"], "💡", "مرحبًا بك في MOUSSAHAMDI Notebook 1.5.0 Gold! يدعم هذا الإصدار الملاحظات البسيطة والأنواع المركبة المتخصصة وقوائم المفضلة والتعليقات الصوتية والراديو المتسلسل والتقويم الشامل.", "ترحيب، منتدى", True),
+            (sec_general["id"], "💡", "مرحبًا بك في MOUSSAHAMDI Notebook 1.6.5 Gold! يدعم هذا الإصدار 10 لغات والملاحظات الصوتية كخيار أول بأيقونات مرئية عشوائية ومزامنة USB الفورية و13 نوعًا متخصصًا من الملاحظات والتقويم الشامل.", "ترحيب، منتدى", True),
             (sec_projects["id"], "📌", "مراجعة خطة التطوير الأسبوعية وتحديث جدول المواعيد والمهام ذات الأولوية صباح الغد.", "متابعة، تطوير", False),
         ]
         created = [self.create_note(body=b, tags=t, is_pinned=p, section_id=sid, icon=ic) for sid, ic, b, t, p in samples]

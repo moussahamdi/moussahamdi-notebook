@@ -1,8 +1,8 @@
-"""Internationalisation (i18n) engine supporting 6 languages with RTL/LTR."""
+"""Internationalisation (i18n) engine supporting 10 languages with RTL/LTR."""
 
 from __future__ import annotations
 
-SUPPORTED_LANGS: tuple[str, ...] = ("ar", "en", "fr", "es", "de", "it")
+SUPPORTED_LANGS: tuple[str, ...] = ("ar", "en", "fr", "es", "de", "it", "zh", "ja", "ru", "tr")
 
 LANG_LABELS: dict[str, str] = {
     "ar": "العربية",
@@ -11,17 +11,21 @@ LANG_LABELS: dict[str, str] = {
     "es": "Español",
     "de": "Deutsch",
     "it": "Italiano",
+    "zh": "中文",
+    "ja": "日本語",
+    "ru": "Русский",
+    "tr": "Türkçe",
 }
 
 _EN_BASE: dict[str, str] = {
     "app_title": "MOUSSAHAMDI Notebook",
-    "app_badge": "1.5.0 Gold",
+    "app_badge": "1.6.5 Gold",
     "win_close": "Close",
     "win_min": "Minimize",
     "win_max": "Maximize",
     "win_ontop": "Always on Top",
     "about_title": "About",
-    "about_free_badge": "Free Gold Edition — v1.5.0 Gold",
+    "about_free_badge": "Free Gold Edition — v1.6.5 Gold",
     "about_desc": "Forum-style smart notebook supporting Simple Notes, 5 Compound Note Types (Contacts, Satellite Map Locations, Web Bookmarks, Reference Citations, Timed Procedures), and a 6-View Calendar & Appointments system.",
     "about_data_lbl": "Local SQLite Database Path:",
     "about_open_data": "Open Data Folder",
@@ -252,13 +256,13 @@ _EN_BASE: dict[str, str] = {
 _AR_TRANSLATIONS: dict[str, str] = {
     **_EN_BASE,
     "app_title": "MOUSSAHAMDI Notebook",
-    "app_badge": "1.5.0 Gold",
+    "app_badge": "1.6.5 Gold",
     "win_close": "إغلاق",
     "win_min": "تصغير",
     "win_max": "تكبير",
     "win_ontop": "تثبيت بالأعلى",
     "about_title": "حول البرنامج",
-    "about_free_badge": "الإصدار المجاني الذهبي — 1.5.0 Gold",
+    "about_free_badge": "الإصدار المجاني الذهبي — 1.6.5 Gold",
     "about_desc": "مفكرة ذكية بواجهة منتديات متكاملة تدعم الملاحظات البسيطة والملاحظات المركبة الخمسة ونظام المواعيد والتقويم الشامل (بالسنة، الشهر، الأسبوعين، الأسبوع، اليوم، والساعات).",
     "about_data_lbl": "مسار قاعدة البيانات المحلية (SQLite):",
     "about_open_data": "فتح مجلد البيانات",
@@ -492,7 +496,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
     "fr": {
         **_EN_BASE,
         "about_title": "À propos",
-        "about_free_badge": "Édition Gold Gratuite — 1.5.0 Gold",
+        "about_free_badge": "Édition Gold Gratuite — 1.6.5 Gold",
         "about_desc": "Carnet style forum avec notes simples, 5 types de notes composées et calendrier complet (Année, Mois, 2 Semaines, Semaine, Jour et Heures).",
         "btn_close": "Fermer",
         "btn_save": "Enregistrer",
@@ -521,7 +525,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
     "es": {
         **_EN_BASE,
         "about_title": "Acerca de",
-        "about_free_badge": "Edición Gold Gratuita — 1.5.0 Gold",
+        "about_free_badge": "Edición Gold Gratuita — 1.6.5 Gold",
         "about_desc": "Libreta estilo foro con notas simples, 5 tipos de notas compuestas y calendario completo (Año, Mes, 2 Semanas, Semana, Día y Horas).",
         "btn_close": "Cerrar",
         "btn_save": "Guardar",
@@ -550,7 +554,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
     "de": {
         **_EN_BASE,
         "about_title": "Über",
-        "about_free_badge": "Kostenlose Gold-Edition — 1.5.0 Gold",
+        "about_free_badge": "Kostenlose Gold-Edition — 1.6.5 Gold",
         "about_desc": "Notizbuch im Forum-Stil mit einfachen & 5 zusammengesetzten Notizen sowie Kalender (Jahr, Monat, 2 Wochen, Woche, Tag und Stunden).",
         "btn_close": "Schließen",
         "btn_save": "Speichern",
@@ -579,7 +583,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
     "it": {
         **_EN_BASE,
         "about_title": "Informazioni",
-        "about_free_badge": "Edizione Gold Gratuita — 1.5.0 Gold",
+        "about_free_badge": "Edizione Gold Gratuita — 1.6.5 Gold",
         "about_desc": "Blocco note stile forum con note semplici, 5 tipi di note composte e calendario completo (Anno, Mese, 2 Settimane, Settimana, Giorno e Ore).",
         "btn_close": "Chiudi",
         "btn_save": "Salva",
@@ -1093,6 +1097,14 @@ _V140_KEYS: dict[str, dict[str, str]] = {
         "de": "Kein Mikrofon erkannt; du kannst stattdessen eine Audiodatei anhängen.",
         "it": "Nessun microfono rilevato; puoi allegare un file audio.",
     },
+    "err_mic_level_low": {
+        "ar": "حُفظ التسجيل، لكن الميكروفون لا يكاد يلتقط صوتًا. تأكد من اختيار الميكروفون الصحيح في إعدادات الصوت بالنظام، ومن أنه غير مكتوم، وارفع مستوى الإدخال.",
+        "en": "The recording was saved, but the microphone is barely picking up any sound. Check that the right input device is selected in your system sound settings, that it is not muted, and raise its input level.",
+        "fr": "Enregistrement sauvegardé, mais le micro capte à peine le son. Vérifiez le périphérique d'entrée, le mode muet et le niveau.",
+        "es": "La grabación se guardó, pero el micrófono apenas capta sonido. Revisa el dispositivo de entrada, el silencio y el nivel.",
+        "de": "Aufnahme gespeichert, aber das Mikrofon nimmt kaum etwas auf. Eingabegerät, Stummschaltung und Pegel prüfen.",
+        "it": "Registrazione salvata, ma il microfono rileva a malapena l'audio. Controlla dispositivo di ingresso, muto e livello.",
+    },
     "voice_comment_default": {
         "ar": "🎙️ تعليق صوتي", "en": "🎙️ Voice comment", "fr": "🎙️ Commentaire vocal",
         "es": "🎙️ Comentario de voz", "de": "🎙️ Sprachkommentar", "it": "🎙️ Commento vocale",
@@ -1329,10 +1341,119 @@ _V140_KEYS: dict[str, dict[str, str]] = {
         "de": "Umbenennen",
         "it": "Rinomina",
     },
+    "lbl_suggested_tags": {
+        "ar": "✨ وسوم مقترحة:",
+        "en": "✨ Suggested tags:",
+        "fr": "✨ Tags suggérés :",
+        "es": "✨ Etiquetas sugeridas:",
+        "de": "✨ Vorgeschlagene Tags:",
+        "it": "✨ Tag suggeriti:",
+    },
+    "btn_shuffle_tags": {
+        "ar": "🔄 تغيير الاقتراحات",
+        "en": "🔄 Change suggestions",
+        "fr": "🔄 Changer les suggestions",
+        "es": "🔄 Cambiar sugerencias",
+        "de": "🔄 Vorschläge wechseln",
+        "it": "🔄 Cambia suggerimenti",
+    },
+    "tip_shuffle_tags": {
+        "ar": "عرض مجموعة جديدة من الوسوم الشائعة (200 وسم)",
+        "en": "Show another set of common tags (200 tags)",
+        "fr": "Afficher une autre série de tags courants (200 tags)",
+        "es": "Mostrar otro grupo de etiquetas comunes (200 etiquetas)",
+        "de": "Weitere häufige Tags anzeigen (200 Tags)",
+        "it": "Mostra un altro gruppo di tag comuni (200 tag)",
+    },
+    "tip_toggle_suggested_tag": {
+        "ar": "انقر لإضافة أو إزالة الوسم #{tag}",
+        "en": "Click to add or remove tag #{tag}",
+        "fr": "Cliquer pour ajouter ou retirer le tag #{tag}",
+        "es": "Haz clic para agregar o quitar la etiqueta #{tag}",
+        "de": "Klicken, um den Tag #{tag} hinzuzufügen oder zu entfernen",
+        "it": "Clicca per aggiungere o rimuovere il tag #{tag}",
+    },
+    "btn_export_voice_notes": {
+        "ar": "تصدير الملاحظات الصوتية",
+        "en": "Export Voice Notes",
+        "fr": "Exporter les notes vocales",
+        "es": "Exportar notas de voz",
+        "de": "Sprachnotizen exportieren",
+        "it": "Esporta note vocali",
+    },
+    "btn_import_voice_notes": {
+        "ar": "استيراد الملاحظات الصوتية",
+        "en": "Import Voice Notes",
+        "fr": "Importer des notes vocales",
+        "es": "Importar notas de voz",
+        "de": "Sprachnotizen importieren",
+        "it": "Importa note vocali",
+    },
+    "tip_audio_export": {
+        "ar": "تصدير المقطع الصوتي",
+        "en": "Export audio clip",
+        "fr": "Exporter l'enregistrement audio",
+        "es": "Exportar clip de audio",
+        "de": "Audioaufnahme exportieren",
+        "it": "Esporta clip audio",
+    },
+    "voice_export_empty": {
+        "ar": "لا توجد ملاحظات صوتية لتصديرها بعد.",
+        "en": "There are no voice notes to export yet.",
+        "fr": "Aucune note vocale à exporter pour le moment.",
+        "es": "Aún no hay notas de voz para exportar.",
+        "de": "Es gibt noch keine Sprachnotizen zum Exportieren.",
+        "it": "Non ci sono ancora note vocali da esportare.",
+    },
+    "voice_export_success": {
+        "ar": "تم تصدير {clips} مقطع صوتي من {notes} ملاحظة بنجاح.",
+        "en": "Exported {clips} voice clip(s) from {notes} note(s) successfully.",
+        "fr": "{clips} clip(s) vocal(aux) de {notes} note(s) exporté(s) avec succès.",
+        "es": "Se exportaron {clips} clip(s) de voz de {notes} nota(s) correctamente.",
+        "de": "{clips} Sprachaufnahme(n) aus {notes} Notiz(en) erfolgreich exportiert.",
+        "it": "Esportati {clips} clip vocali da {notes} nota/e con successo.",
+    },
+    "voice_clip_export_success": {
+        "ar": "تم حفظ المقطع الصوتي بنجاح.",
+        "en": "Voice clip exported successfully.",
+        "fr": "Enregistrement audio exporté avec succès.",
+        "es": "Clip de voz exportado correctamente.",
+        "de": "Sprachaufnahme erfolgreich exportiert.",
+        "it": "Clip vocale esportato con successo.",
+    },
+    "voice_import_success": {
+        "ar": "تم استيراد {clips} مقطع صوتي في {notes} ملاحظة بنجاح.",
+        "en": "Imported {clips} voice clip(s) into {notes} note(s) successfully.",
+        "fr": "{clips} clip(s) vocal(aux) importé(s) dans {notes} note(s) avec succès.",
+        "es": "Se importaron {clips} clip(s) de voz en {notes} nota(s) correctamente.",
+        "de": "{clips} Sprachaufnahme(n) in {notes} Notiz(en) erfolgreich importiert.",
+        "it": "Importati {clips} clip vocali in {notes} nota/e con successo.",
+    },
+    "voice_import_empty": {
+        "ar": "لم يتم العثور على ملفات صوتية صالحة للاستيراد.",
+        "en": "No valid voice files were found to import.",
+        "fr": "Aucun fichier vocal valide trouvé à importer.",
+        "es": "No se encontraron archivos de voz válidos para importar.",
+        "de": "Keine gültigen Audiodateien zum Importieren gefunden.",
+        "it": "Nessun file vocale valido trovato da importare.",
+    },
 }
 for _key, _by_lang in _V140_KEYS.items():
     for _lg, _txt in _by_lang.items():
         TRANSLATIONS[_lg][_key] = _txt
+
+# Merge the 4 additional languages (zh, ja, ru, tr) and v1.6.5 Gold keys across all 10 languages
+from notebook_app.core.i18n_extra_langs import EXTRA_LANG_TRANSLATIONS as _EXTRA_LANGS, V160_KEYS as _V160_KEYS
+
+for _lg, _overrides in _EXTRA_LANGS.items():
+    TRANSLATIONS[_lg] = {**_EN_BASE, **_overrides}
+
+for _key, _by_lang in _V160_KEYS.items():
+    if "en" in _by_lang:
+        _EN_BASE[_key] = _by_lang["en"]
+    for _lg, _txt in _by_lang.items():
+        if _lg in TRANSLATIONS:
+            TRANSLATIONS[_lg][_key] = _txt
 
 
 ICON_TOOLTIPS: dict[str, tuple[str, str]] = {

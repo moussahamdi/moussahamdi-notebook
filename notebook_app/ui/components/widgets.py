@@ -5,9 +5,30 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFontMetrics, QGuiApplication, QLinearGradient, QMouseEvent, QPainter, QPainterPath, QPen, QPixmap, QWheelEvent
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QLayout, QPushButton, QScrollArea, QSizePolicy, QSlider, QStyle, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QAbstractButton,
+    QAbstractSpinBox,
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLayout,
+    QLineEdit,
+    QPlainTextEdit,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QSlider,
+    QStyle,
+    QTabWidget,
+    QTextEdit,
+    QVBoxLayout,
+    QWidget,
+)
 
 class FlowLayout(QLayout):
     """Left-to-right (or right-to-left) wrapping layout with height-for-width support."""
@@ -776,6 +797,7 @@ class AudioClipWidget(QFrame):
     """Compact inline voice clip player attached to a note or comment."""
 
     play_requested = Signal(dict)
+    export_requested = Signal(dict)
     delete_requested = Signal(int)
 
     def __init__(
@@ -783,7 +805,9 @@ class AudioClipWidget(QFrame):
         clip: dict,
         *,
         play_tip: str = "",
+        export_tip: str = "",
         delete_tip: str = "",
+        allow_export: bool = True,
         allow_delete: bool = True,
         parent: QWidget | None = None,
     ):
@@ -800,20 +824,42 @@ class AudioClipWidget(QFrame):
 
         self.btn_play = QPushButton("▶")
         self.btn_play.setObjectName("AudioPlayBtn")
-        self.btn_play.setFixedSize(26, 26)
+        self.btn_play.setFixedSize(28, 28)
         self.btn_play.setCursor(Qt.PointingHandCursor)
         if play_tip:
             self.btn_play.setToolTip(play_tip)
         self.btn_play.clicked.connect(lambda: self.play_requested.emit(self.clip))
         lay.addWidget(self.btn_play)
 
+        from notebook_app.core.voice_icons import fallback_voice_icon
+
+        clip_icon = str(clip.get("icon") or "").strip() or fallback_voice_icon(clip.get("id") or clip.get("filename"))
+        self.clip["icon"] = clip_icon
+        self.icon_badge = QLabel(clip_icon)
+        self.icon_badge.setObjectName("VoiceIconBadge")
+        self.icon_badge.setFixedSize(32, 32)
+        self.icon_badge.setAlignment(Qt.AlignCenter)
+        self.icon_badge.setStyleSheet("font-size: 20px; background: transparent;")
+        lay.addWidget(self.icon_badge)
+
         dur = format_duration_ms(int(clip.get("duration_ms") or 0))
         title = str(clip.get("title") or "").strip() or "🎙️"
         when = str(clip.get("created_at") or "").strip()
-        lbl_text = f"🎙️ {title}  ·  {dur}" + (f"  ·  {when}" if when else "")
+        lbl_text = f"{title}  ·  {dur}" + (f"  ·  {when}" if when else "")
         self.lbl = ElidedLabel(bidi_text(lbl_text))
         self.lbl.setObjectName("MetaLine")
         lay.addWidget(self.lbl, 1)
+
+        self.btn_export: QPushButton | None = None
+        if allow_export and clip.get("id"):
+            self.btn_export = QPushButton("⬇")
+            self.btn_export.setObjectName("IconBtn")
+            self.btn_export.setFixedSize(24, 24)
+            self.btn_export.setCursor(Qt.PointingHandCursor)
+            if export_tip:
+                self.btn_export.setToolTip(export_tip)
+            self.btn_export.clicked.connect(lambda: self.export_requested.emit(self.clip))
+            lay.addWidget(self.btn_export)
 
         self.btn_del: QPushButton | None = None
         if allow_delete and clip.get("id"):
@@ -843,3 +889,155 @@ class AudioClipWidget(QFrame):
             self.setProperty("playing", flag)
             self.style().unpolish(self)
             self.style().polish(self)
+
+
+_FORM_FOCUS_TYPES = (
+    QLineEdit,
+    QTextEdit,
+    QPlainTextEdit,
+    QComboBox,
+    QAbstractSpinBox,
+    QAbstractButton,
+)
+
+
+def _is_explicitly_hidden(w: QWidget) -> bool:
+    """True only when `w` was explicitly hidden (ignores newly-added children awaiting Qt ShowToParent)."""
+    return w.isHidden() and w.testAttribute(Qt.WA_WState_ExplicitShowHide)
+
+
+def _collect_focus_chain(root: QWidget | QLayout, out: list[QWidget], seen: set[int]) -> None:
+    """Recursively collect visible, enabled form controls & buttons in exact layout order."""
+    if isinstance(root, QWidget):
+        if _is_explicitly_hidden(root) or root.objectName() == "WindowTitleBar":
+            return
+        if isinstance(root, _FORM_FOCUS_TYPES):
+            if root.isEnabled() and id(root) not in seen:
+                seen.add(id(root))
+                out.append(root)
+            return
+        if isinstance(root, QScrollArea):
+            root.setFocusPolicy(Qt.NoFocus)
+            inner = root.widget()
+            if inner is not None:
+                _collect_focus_chain(inner, out, seen)
+            return
+        if isinstance(root, QTabWidget):
+            cur = root.currentWidget()
+            if cur is not None:
+                _collect_focus_chain(cur, out, seen)
+            return
+        lay = root.layout()
+        if lay is not None:
+            _collect_focus_chain(lay, out, seen)
+        return
+
+    for i in range(root.count()):
+        item = root.itemAt(i)
+        if item is None:
+            continue
+        w = item.widget()
+        if w is not None:
+            _collect_focus_chain(w, out, seen)
+        else:
+            sub = item.layout()
+            if sub is not None:
+                _collect_focus_chain(sub, out, seen)
+
+
+class FormKeyboardNavigator(QObject):
+    """Provides full Tab/Shift+Tab/Arrow/Enter keyboard navigation across form fields and buttons."""
+
+    def __init__(
+        self,
+        dialog: QDialog,
+        containers: list[QWidget] | None = None,
+        scroll_area: QScrollArea | None = None,
+    ):
+        super().__init__(dialog)
+        self._dialog = dialog
+        self._containers = list(containers) if containers is not None else [dialog]
+        self._scroll_area = scroll_area
+        self._chain: list[QWidget] = []
+        self.refresh()
+
+    @property
+    def chain(self) -> list[QWidget]:
+        return list(self._chain)
+
+    def refresh(self, containers: list[QWidget] | None = None) -> list[QWidget]:
+        """Recompute visual tab order across all visible inputs and buttons."""
+        if containers is not None:
+            self._containers = list(containers)
+        chain: list[QWidget] = []
+        seen: set[int] = set()
+        for root in self._containers:
+            if root is not None:
+                _collect_focus_chain(root, chain, seen)
+
+        for w in chain:
+            w.setFocusPolicy(Qt.StrongFocus)
+            if isinstance(w, (QTextEdit, QPlainTextEdit)):
+                w.setTabChangesFocus(True)
+            elif isinstance(w, QPushButton):
+                w.setAutoDefault(False)
+                w.setDefault(False)
+            if not w.property("_kb_nav_installed"):
+                w.installEventFilter(self)
+                w.setProperty("_kb_nav_installed", True)
+
+        for i in range(len(chain) - 1):
+            QWidget.setTabOrder(chain[i], chain[i + 1])
+
+        self._chain = chain
+        return list(chain)
+
+    def _move_from(self, current: QWidget, step: int) -> bool:
+        live = [w for w in self._chain if w.isEnabled() and not _is_explicitly_hidden(w)]
+        if not live:
+            return False
+        try:
+            idx = live.index(current)
+        except ValueError:
+            live[0].setFocus(Qt.TabFocusReason)
+            return True
+        nxt = live[(idx + step) % len(live)]
+        nxt.setFocus(Qt.TabFocusReason if step > 0 else Qt.BacktabFocusReason)
+        return True
+
+    def eventFilter(self, obj: QObject, event: QEvent) -> bool:  # noqa: N802
+        etype = event.type()
+        if etype == QEvent.FocusIn and self._scroll_area is not None and isinstance(obj, QWidget):
+            inner = self._scroll_area.widget()
+            if inner is not None and inner.isAncestorOf(obj):
+                self._scroll_area.ensureWidgetVisible(obj, 20, 24)
+            return False
+
+        if etype == QEvent.KeyPress and isinstance(obj, QWidget):
+            key = event.key()
+            mods = event.modifiers()
+            no_mod = mods == Qt.NoModifier
+            if no_mod and key in (Qt.Key_Return, Qt.Key_Enter):
+                if isinstance(obj, QPushButton):
+                    obj.click()
+                    return True
+                if isinstance(obj, QCheckBox):
+                    obj.toggle()
+                    return True
+            if no_mod and key in (Qt.Key_Left, Qt.Key_Right) and isinstance(obj, (QPushButton, QCheckBox)):
+                is_rtl = self._dialog.layoutDirection() == Qt.RightToLeft
+                forward = (key == Qt.Key_Left) if is_rtl else (key == Qt.Key_Right)
+                return self._move_from(obj, 1 if forward else -1)
+
+        return super().eventFilter(obj, event)
+
+
+def install_form_keyboard_nav(
+    dialog: QDialog,
+    containers: list[QWidget] | None = None,
+    scroll_area: QScrollArea | None = None,
+) -> FormKeyboardNavigator:
+    """Attach a `FormKeyboardNavigator` to `dialog` and return it for dynamic refreshes."""
+    nav = FormKeyboardNavigator(dialog, containers=containers, scroll_area=scroll_area)
+    dialog._keyboard_nav = nav  # type: ignore[attr-defined]
+    return nav

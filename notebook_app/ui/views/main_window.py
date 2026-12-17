@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -95,9 +96,11 @@ from notebook_app.ui.dialogs.note_dialog import (
     _apply_text_direction,
     _build_icon_combo,
 )
+from notebook_app.ui.dialogs.quick_voice_dialog import QuickVoiceNoteDialog
 from notebook_app.ui.dialogs.search_dialog import SearchEngineDialog
 from notebook_app.ui.dialogs.statistics_dialog import StatisticsDialog
 from notebook_app.ui.dialogs.unit_converter_dialog import UnitConverterDialog
+from notebook_app.ui.dialogs.usb_sync_dialog import UsbSyncDialog
 
 SIDEBAR_WIDTH = 206
 CONTENT_MAX_WIDTH = 1080
@@ -358,7 +361,7 @@ class SearchSuggestPopup(QFrame):
 # Main window
 # ----------------------------------------------------------------------------
 class NotebookMessengerWindow(QMainWindow):
-    """Main application window for MOUSSAHAMDI Notebook 1.5.0 Gold."""
+    """Main application window for MOUSSAHAMDI Notebook 1.6.5 Gold."""
 
     closed = Signal()
 
@@ -464,11 +467,15 @@ class NotebookMessengerWindow(QMainWindow):
         self.title_bar = MessengerTitleBar(self, show_max_min=True, show_ontop=True, branded=True, parent=shell)
         self.title_bar.ontop_toggled.connect(self._on_ontop_toggled)
 
-        # 1a. Essential action icons (Favorites Folders, Add Note, Calendar, Radio) right before the search bar
+        # 1a. Essential action icons — Voice Notes FIRST, then Favorites, Add Note, Calendar, Radio, Prominent USB Sync
         self._fav_bar_host = QWidget()
         self._fav_bar_lay = QHBoxLayout(self._fav_bar_host)
         self._fav_bar_lay.setContentsMargins(0, 0, 0, 0)
         self._fav_bar_lay.setSpacing(6)
+
+        self.btn_title_voice = self._make_title_action_btn("🎙️")
+        self.btn_title_voice.clicked.connect(self._on_open_quick_voice)
+        self._fav_bar_lay.addWidget(self.btn_title_voice)
 
         self.btn_favorites_menu = self._make_title_action_btn("🗂️")
         self.btn_favorites_menu.clicked.connect(self._on_favorites_menu)
@@ -486,6 +493,10 @@ class NotebookMessengerWindow(QMainWindow):
         self.btn_title_radio = self._make_title_action_btn("📻")
         self.btn_title_radio.clicked.connect(self._on_toggle_radio_bar)
         self._fav_bar_lay.addWidget(self.btn_title_radio)
+
+        self.btn_title_usb_sync = self._make_title_action_btn("🔄")
+        self.btn_title_usb_sync.clicked.connect(self._on_open_usb_sync)
+        self._fav_bar_lay.addWidget(self.btn_title_usb_sync)
 
         self.title_bar.set_favorites_widget(self._fav_bar_host)
 
@@ -550,6 +561,7 @@ class NotebookMessengerWindow(QMainWindow):
         self.btn_type_all.clicked.connect(lambda: self.set_note_type_filters(None))
         self._type_chip_strip.add_widget(self.btn_type_all)
         self._type_filter_btns: dict[str, QPushButton] = {}
+        self._type_chip_strip.add_widget(self._make_type_chip("voice"))
         for nt_key in NOTE_TYPES:
             self._type_chip_strip.add_widget(self._make_type_chip(nt_key))
         tf_outer.addWidget(self._type_chip_strip, 1)
@@ -706,6 +718,12 @@ class NotebookMessengerWindow(QMainWindow):
         v.setContentsMargins(8, 8, 8, 8)
         v.setSpacing(6)
 
+        self.btn_sidebar_voice, self._sidebar_voice_icon_lbl, self._sidebar_voice_text_lbl = self._make_sidebar_row_button(
+            "🎙️", "", "EdgeRailPrimaryBtn", height=36
+        )
+        self.btn_sidebar_voice.clicked.connect(self._on_open_quick_voice)
+        v.addWidget(self.btn_sidebar_voice)
+
         self.btn_new_tab, self._new_tab_icon_lbl, self._new_tab_text_lbl = self._make_sidebar_row_button(
             "＋", "", "EdgeNewTabBtn", height=34
         )
@@ -734,6 +752,12 @@ class NotebookMessengerWindow(QMainWindow):
         sep_bottom.setObjectName("NbRailDivider")
         sep_bottom.setFixedHeight(1)
         v.addWidget(sep_bottom)
+
+        self.btn_sidebar_usb_sync, self._sidebar_sync_icon_lbl, self._sidebar_sync_text_lbl = self._make_sidebar_row_button(
+            "🔄", "", "EdgeNewTabBtn", height=36
+        )
+        self.btn_sidebar_usb_sync.clicked.connect(self._on_open_usb_sync)
+        v.addWidget(self.btn_sidebar_usb_sync)
 
         self.btn_settings_gear, self._gear_icon_lbl, self._gear_text_lbl = self._make_sidebar_row_button(
             "⚙️", "", "EdgeOptionsBtn", height=34
@@ -900,6 +924,14 @@ class NotebookMessengerWindow(QMainWindow):
         self.btn_radio_playlist.clicked.connect(self._on_radio_playlist_menu)
         row1.addWidget(self.btn_radio_playlist)
 
+        self.btn_radio_export_voice = self._icon_button("📤", size=28)
+        self.btn_radio_export_voice.clicked.connect(self._on_export_voice_notes)
+        row1.addWidget(self.btn_radio_export_voice)
+
+        self.btn_radio_import_voice = self._icon_button("📥", size=28)
+        self.btn_radio_import_voice.clicked.connect(self._on_import_voice_notes)
+        row1.addWidget(self.btn_radio_import_voice)
+
         self.btn_radio_close = self._icon_button("✕", size=26)
         self.btn_radio_close.clicked.connect(self._on_hide_radio_bar)
         row1.addWidget(self.btn_radio_close)
@@ -951,16 +983,24 @@ class NotebookMessengerWindow(QMainWindow):
         return bar
 
     def _build_new_note_menu(self) -> QMenu:
-        """One action per note type; labels are (re)translated in `_apply_ui_chrome`."""
+        """Voice Note first, then one action per note type; labels are (re)translated in `_apply_ui_chrome`."""
         menu = QMenu(self)
+        self._act_quick_voice_new = menu.addAction("🎙️")
+        self._act_quick_voice_new.triggered.connect(self._on_open_quick_voice)
+        menu.addSeparator()
+        self._quick_add_note_actions = []
         for nt_key in NOTE_TYPES:
             act = menu.addAction(NOTE_TYPE_ICONS[nt_key])
             act.triggered.connect(lambda _=False, nt=nt_key: self._on_add_note(nt))
+            self._quick_add_note_actions.append((act, nt_key))
         return menu
 
     def _build_title_add_menu(self) -> QMenu:
-        """Quick-create menu for the title bar Add icon: all note types + section + favorites folder/page."""
+        """Quick-create menu for the title bar Add icon: Voice Note FIRST, all note types + section + favorites."""
         menu = QMenu(self)
+        self._act_title_add_voice = menu.addAction("🎙️")
+        self._act_title_add_voice.triggered.connect(self._on_open_quick_voice)
+        menu.addSeparator()
         self._title_add_note_actions = []
         for nt_key in NOTE_TYPES:
             act = menu.addAction(NOTE_TYPE_ICONS[nt_key])
@@ -1020,9 +1060,13 @@ class NotebookMessengerWindow(QMainWindow):
             close_tip=self.i18n.t("win_close"),
             ontop_tip=self.i18n.t("win_ontop"),
         )
+        self.btn_title_voice.setToolTip(self.i18n.t("btn_quick_voice_note"))
         self.btn_title_add.setToolTip(self.i18n.t("btn_new_note").lstrip("+ ").strip())
         self.btn_calendar.setToolTip(self.i18n.t("btn_open_calendar"))
         self.btn_title_radio.setToolTip(self.i18n.t("btn_radio"))
+        self.btn_title_usb_sync.setToolTip(self.i18n.t("tip_usb_sync"))
+        if hasattr(self, "_act_title_add_voice"):
+            self._act_title_add_voice.setText(self.i18n.t("btn_quick_voice_note"))
         for act, nt_key in getattr(self, "_title_add_note_actions", ()):
             act.setText(self.i18n.t(f"type_filter_{nt_key}"))
         if hasattr(self, "_act_title_add_section"):
@@ -1035,10 +1079,20 @@ class NotebookMessengerWindow(QMainWindow):
 
         # Edge-style vertical tabs sidebar chrome (explicitly direction-aware RTL/LTR)
         self.sidebar.setLayoutDirection(direction)
+        self.btn_sidebar_voice.setLayoutDirection(direction)
+        voice_lbl = self.i18n.t("btn_quick_voice_note").replace("🎙️", "").strip()
+        self._sidebar_voice_text_lbl.setText(voice_lbl)
+        self._sidebar_voice_text_lbl.setAlignment(self._abs_align | Qt.AlignVCenter)
+        self.btn_sidebar_voice.setToolTip(self.i18n.t("voice_notes_banner_hint"))
         self.btn_new_tab.setLayoutDirection(direction)
         self._new_tab_text_lbl.setText(self.i18n.t("btn_new_tab_short"))
         self._new_tab_text_lbl.setAlignment(self._abs_align | Qt.AlignVCenter)
         self.btn_new_tab.setToolTip(self.i18n.t("btn_new_tab"))
+        self.btn_sidebar_usb_sync.setLayoutDirection(direction)
+        sync_lbl = self.i18n.t("btn_usb_sync").replace("🔄", "").strip()
+        self._sidebar_sync_text_lbl.setText(sync_lbl)
+        self._sidebar_sync_text_lbl.setAlignment(self._abs_align | Qt.AlignVCenter)
+        self.btn_sidebar_usb_sync.setToolTip(self.i18n.t("tip_usb_sync"))
         self.btn_settings_gear.setLayoutDirection(direction)
         self._gear_text_lbl.setText(self.i18n.t("btn_settings_tools"))
         self._gear_text_lbl.setAlignment(self._abs_align | Qt.AlignVCenter)
@@ -1059,6 +1113,8 @@ class NotebookMessengerWindow(QMainWindow):
         self.btn_radio_stop.setToolTip(self.i18n.t("tip_radio_stop"))
         self.btn_radio_track.setToolTip(self.i18n.t("tip_radio_open_note"))
         self.btn_radio_playlist.setToolTip(self.i18n.t("tip_radio_playlist"))
+        self.btn_radio_export_voice.setToolTip(self.i18n.t("btn_export_voice_notes"))
+        self.btn_radio_import_voice.setToolTip(self.i18n.t("btn_import_voice_notes"))
         self.slider_radio_seek.setToolTip(self.i18n.t("tip_radio_seek"))
         self.btn_radio_mute.setToolTip(self.i18n.t("tip_radio_mute"))
         self.slider_radio_vol.setToolTip(self.i18n.t("tip_radio_volume"))
@@ -1077,9 +1133,10 @@ class NotebookMessengerWindow(QMainWindow):
         self.btn_type_all.setText(self.i18n.t("type_filter_all"))
         for nt_key, btn in self._type_filter_btns.items():
             btn.setText(self.i18n.t(f"type_filter_{nt_key}"))
-        if self.btn_quick_add.menu() is not None:
-            for act, nt_key in zip(self.btn_quick_add.menu().actions(), NOTE_TYPES):
-                act.setText(self.i18n.t(f"type_filter_{nt_key}"))
+        if hasattr(self, "_act_quick_voice_new"):
+            self._act_quick_voice_new.setText(self.i18n.t("btn_quick_voice_note"))
+        for act, nt_key in getattr(self, "_quick_add_note_actions", ()):
+            act.setText(self.i18n.t(f"type_filter_{nt_key}"))
 
         self.scheme_combo.blockSignals(True)
         for i, sc in enumerate(SUPPORTED_SCHEMES):
@@ -2413,7 +2470,66 @@ class NotebookMessengerWindow(QMainWindow):
         for sid in list(self._category_widgets.keys()):
             self.set_section_collapsed(sid, False)
 
+    def _build_home_voice_sync_banner(self) -> QFrame:
+        """Compact, prominent Voice-First + USB Sync hero strip at the top of the Home workspace."""
+        card = QFrame()
+        card.setObjectName("HomeVoiceSyncBanner")
+        card.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Maximum)
+        outer = QVBoxLayout(card)
+        outer.setContentsMargins(12, 8, 12, 8)
+        outer.setSpacing(6)
+
+        top = QHBoxLayout()
+        top.setSpacing(10)
+
+        btn_voice = QPushButton(self.i18n.t("btn_quick_voice_note"))
+        btn_voice.setFixedHeight(38)
+        btn_voice.setCursor(Qt.PointingHandCursor)
+        btn_voice.setStyleSheet(
+            "QPushButton { font-size: 13px; font-weight: 700; border-radius: 10px; padding: 4px 16px; "
+            "background: #059669; color: white; border: none; }"
+            "QPushButton:hover { background: #047857; }"
+        )
+        btn_voice.setToolTip(self.i18n.t("voice_notes_banner_hint"))
+        btn_voice.clicked.connect(self._on_open_quick_voice)
+        top.addWidget(btn_voice)
+
+        hint_lbl = ElidedLabel(self.i18n.t("voice_notes_banner_hint"))
+        hint_lbl.setObjectName("SectionDesc")
+        hint_lbl.setToolTip(self.i18n.t("voice_notes_banner_hint"))
+        top.addWidget(hint_lbl, 1)
+
+        btn_sync = QPushButton(self.i18n.t("btn_usb_sync"))
+        btn_sync.setObjectName("SecondaryBtn")
+        btn_sync.setFixedHeight(38)
+        btn_sync.setCursor(Qt.PointingHandCursor)
+        btn_sync.setToolTip(self.i18n.t("tip_usb_sync"))
+        btn_sync.clicked.connect(self._on_open_usb_sync)
+        top.addWidget(btn_sync)
+        outer.addLayout(top)
+
+        # Quick visual strip of recent voice notes by their distinctive random picture icon
+        recent_voice = self.service.get_audio_radio_feed(limit=10)
+        if recent_voice:
+            strip = QHBoxLayout()
+            strip.setSpacing(6)
+            for clip in recent_voice:
+                ic = str(clip.get("icon") or "🎙️").strip()
+                dur = format_duration_ms(int(clip.get("duration_ms") or 0))
+                b = QPushButton(f"{ic} ▶")
+                b.setObjectName("ToggleChip")
+                b.setFixedHeight(32)
+                b.setCursor(Qt.PointingHandCursor)
+                b.setStyleSheet("font-size: 15px; padding: 2px 8px;")
+                b.setToolTip(f"{ic} {clip.get('title') or ''} · {dur}")
+                b.clicked.connect(lambda _=False, c=clip: self._on_play_single_clip(c))
+                strip.addWidget(b)
+            strip.addStretch(1)
+            outer.addLayout(strip)
+        return card
+
     def _render_forum_home(self) -> None:
+        self._content_lay.addWidget(self._build_home_voice_sync_banner())
         secs = self.service.list_sections()
         if not secs:
             self._content_lay.addWidget(
@@ -2700,6 +2816,10 @@ class NotebookMessengerWindow(QMainWindow):
             b_ext.clicked.connect(lambda _=False, url=u: QDesktopServices.openUrl(QUrl(url)))
             top.addWidget(b_ext)
 
+        b_send_w = self._icon_button("📡", self.i18n.t("btn_send_wireless"), size=28)
+        b_send_w.clicked.connect(lambda _=False, nid=row["id"]: self._on_open_usb_sync(preselected_note_ids=[int(nid)]))
+        top.addWidget(b_send_w)
+
         b_fav = self._icon_button("⭐", self.i18n.t("btn_add_to_favorites"), size=28)
         b_fav.clicked.connect(lambda _=False, nid=row["id"], b=b_fav: self._on_note_favorites_menu(nid, b))
         top.addWidget(b_fav)
@@ -2732,13 +2852,16 @@ class NotebookMessengerWindow(QMainWindow):
         w = AudioClipWidget(
             clip,
             play_tip=self.i18n.t("tip_audio_play"),
+            export_tip=self.i18n.t("tip_audio_export"),
             delete_tip=self.i18n.t("tip_audio_delete"),
+            allow_export=True,
             allow_delete=allow_delete,
         )
         cur = self.audio.current_item
         if self.audio.is_playing and cur and cur.get("id") == clip.get("id"):
             w.set_playing(True)
         w.play_requested.connect(self._on_play_single_clip)
+        w.export_requested.connect(self._on_export_single_audio_clip)
         w.delete_requested.connect(self._on_delete_audio_clip)
         self._audio_widgets.append(w)
         return w
@@ -2788,13 +2911,16 @@ class NotebookMessengerWindow(QMainWindow):
         b_imp_au = self._icon_button("📎", self.i18n.t("btn_voice_import"), size=30)
         b_imp_au.clicked.connect(lambda _=False, nid=note_id: self._on_attach_audio_file(nid, None))
 
+        b_send_w = self._icon_button("📡", self.i18n.t("btn_send_wireless"), size=30)
+        b_send_w.clicked.connect(lambda _=False, nid=note_id: self._on_open_usb_sync(preselected_note_ids=[int(nid)]))
+
         b_ed = self._icon_button("✎", self.i18n.t("btn_edit"), size=30)
         b_ed.clicked.connect(lambda: self._on_edit_note(note))
 
         b_del = self._icon_button("✕", self.i18n.t("btn_delete"), danger=True, size=30)
         b_del.clicked.connect(lambda: self._on_delete_note(note_id))
 
-        self._set_top_actions([b_back, b_pin, b_fav, b_copy, b_rec, b_imp_au, b_ed, b_del])
+        self._set_top_actions([b_back, b_pin, b_fav, b_copy, b_rec, b_imp_au, b_send_w, b_ed, b_del])
 
         card = QFrame()
         card.setObjectName("NoteDetailCard")
@@ -4021,6 +4147,19 @@ class NotebookMessengerWindow(QMainWindow):
         act_export.setData("export")
         act_export.triggered.connect(self._on_export)
 
+        act_export_voice = menu.addAction(f"🎙️  {self.i18n.t('btn_export_voice_notes')}")
+        act_export_voice.setData("export_voice")
+        act_export_voice.triggered.connect(self._on_export_voice_notes)
+
+        act_import_voice = menu.addAction(f"📥  {self.i18n.t('btn_import_voice_notes')}")
+        act_import_voice.setData("import_voice")
+        act_import_voice.triggered.connect(self._on_import_voice_notes)
+
+        menu.addSeparator()
+        act_usb_sync = menu.addAction(self.i18n.t("btn_usb_sync"))
+        act_usb_sync.setData("usb_sync")
+        act_usb_sync.triggered.connect(self._on_open_usb_sync)
+
         menu.addSeparator()
 
         act_about = menu.addAction(f"ⓘ  {self.i18n.t('about_title')}")
@@ -4059,6 +4198,39 @@ class NotebookMessengerWindow(QMainWindow):
 
     def _on_open_statistics(self) -> None:
         StatisticsDialog(self.service, self.i18n, theme=self.theme, scheme=self.scheme, parent=self).exec()
+
+    def _on_open_quick_voice(self) -> None:
+        dlg = QuickVoiceNoteDialog(
+            self.service,
+            self.audio,
+            self.i18n,
+            section_id=self.current_section_id if self.current_view in ("section", "note") else None,
+            theme=self.theme,
+            scheme=self.scheme,
+            parent=self,
+        )
+        dlg.note_opened.connect(self.open_note_detail)
+        dlg.send_wireless_requested.connect(lambda nid: self._on_open_usb_sync(preselected_note_ids=[int(nid)]))
+        dlg.exec()
+        if dlg.did_change:
+            self.reload()
+            self._sync_radio_queue()
+            self._refresh_radio_bar_state()
+
+    def _on_open_usb_sync(self, preselected_note_ids: list[int] | None = None) -> None:
+        dlg = UsbSyncDialog(
+            self.service.db,
+            self.i18n,
+            theme=self.theme,
+            scheme=self.scheme,
+            parent=self,
+            preselected_note_ids=preselected_note_ids,
+        )
+        dlg.exec()
+        if dlg.did_sync:
+            self.reload()
+            self._sync_radio_queue()
+            self._refresh_radio_bar_state()
 
     # --- voice recording & sequential Audio Radio ---
     def _on_toggle_voice_record(
@@ -4141,11 +4313,13 @@ class NotebookMessengerWindow(QMainWindow):
         self._refresh_radio_bar_state()
 
     def _on_recording_error(self, msg: str) -> None:
-        self._recording_target = None
-        self._active_rec_btn = None
+        if msg != "MIC_LEVEL_LOW":  # a late warning must not cancel a new recording
+            self._recording_target = None
+            self._active_rec_btn = None
         if self._closing:
             return
-        text = self.i18n.t("err_no_microphone") if msg == "NO_AUDIO_INPUT" else msg
+        keys = {"NO_AUDIO_INPUT": "err_no_microphone", "MIC_LEVEL_LOW": "err_mic_level_low"}
+        text = self.i18n.t(keys[msg]) if msg in keys else msg
         QMessageBox.information(self, self.i18n.t("btn_voice_record"), text)
 
     def _on_attach_audio_file(self, note_id: int, comment_id: int | None) -> None:
@@ -4204,6 +4378,87 @@ class NotebookMessengerWindow(QMainWindow):
         self.reload()
         self._sync_radio_queue()
         self._refresh_radio_bar_state()
+
+    def _on_export_single_audio_clip(self, clip: dict[str, Any]) -> None:
+        audio_id = clip.get("id")
+        if not audio_id:
+            return
+        src_name = Path(str(clip.get("filename") or f"voice_{audio_id}.wav")).name
+        ext = Path(src_name).suffix or ".wav"
+        raw_title = str(clip.get("title") or Path(src_name).stem).strip()
+        safe_title = "".join(ch if (ch.isalnum() or ch in ("-", "_", " ")) else "_" for ch in raw_title).strip()[:48] or Path(src_name).stem
+        default_name = f"{safe_title}{ext}"
+        fp, _ = QFileDialog.getSaveFileName(
+            self,
+            self.i18n.t("tip_audio_export"),
+            default_name,
+            f"Audio (*{ext});;All Files (*.*)",
+        )
+        if not fp:
+            return
+        try:
+            self.service.export_audio_clip(int(audio_id), fp)
+        except (ValueError, OSError) as exc:
+            QMessageBox.warning(self, self.i18n.t("err_title"), str(exc))
+            return
+        QMessageBox.information(self, self.i18n.t("tip_audio_export"), self.i18n.t("voice_clip_export_success"))
+
+    def _on_export_voice_notes(self) -> None:
+        if not self.service.get_audio_radio_feed(limit=1):
+            QMessageBox.information(self, self.i18n.t("btn_export_voice_notes"), self.i18n.t("voice_export_empty"))
+            return
+        fp, _ = QFileDialog.getSaveFileName(
+            self,
+            self.i18n.t("btn_export_voice_notes"),
+            "moussahamdi_voice_notes.zip",
+            "ZIP Archive (*.zip)",
+        )
+        if not fp:
+            return
+        try:
+            res = self.service.export_voice_notes(fp)
+        except (ValueError, OSError) as exc:
+            QMessageBox.warning(self, self.i18n.t("err_title"), str(exc))
+            return
+        if res["clips_count"] == 0:
+            QMessageBox.information(self, self.i18n.t("btn_export_voice_notes"), self.i18n.t("voice_export_empty"))
+            return
+        QMessageBox.information(
+            self,
+            self.i18n.t("btn_export_voice_notes"),
+            self.i18n.t("voice_export_success", clips=res["clips_count"], notes=res["notes_count"]),
+        )
+
+    def _on_import_voice_notes(self) -> None:
+        files, _ = QFileDialog.getOpenFileNames(
+            self,
+            self.i18n.t("btn_import_voice_notes"),
+            "",
+            "Voice Notes (*.zip *.wav *.mp3 *.m4a *.ogg *.flac);;ZIP Archive (*.zip);;Audio (*.wav *.mp3 *.m4a *.ogg *.flac)",
+        )
+        if not files:
+            return
+        target_sid = self.current_section_id if self.current_view in ("section", "note") else None
+        try:
+            res = self.service.import_voice_notes(
+                files,
+                section_id=target_sid,
+                default_title=self.i18n.t("voice_comment_default"),
+            )
+        except (ValueError, OSError, zipfile.BadZipFile) as exc:
+            QMessageBox.warning(self, self.i18n.t("err_title"), str(exc))
+            return
+        if res["clips_count"] == 0:
+            QMessageBox.information(self, self.i18n.t("btn_import_voice_notes"), self.i18n.t("voice_import_empty"))
+            return
+        self.reload()
+        self._sync_radio_queue()
+        self._refresh_radio_bar_state()
+        QMessageBox.information(
+            self,
+            self.i18n.t("btn_import_voice_notes"),
+            self.i18n.t("voice_import_success", clips=res["clips_count"], notes=res["notes_count"]),
+        )
 
     def _on_toggle_radio_bar(self) -> None:
         if self.radio_bar.isVisible():
@@ -4281,7 +4536,8 @@ class NotebookMessengerWindow(QMainWindow):
                 if len(raw) > 42:
                     raw = raw[:41] + "…"
                 mark = "▶ " if (cur_id is not None and it.get("id") == cur_id) else f"{i + 1}. "
-                act = menu.addAction(bidi_text(f"{mark}{it.get('note_icon', '🎙️')} {raw}  ·  {dur}"))
+                clip_ic = str(it.get("icon") or it.get("note_icon") or "🎙️").strip()
+                act = menu.addAction(bidi_text(f"{mark}{clip_ic} {raw}  ·  {dur}"))
                 act.triggered.connect(lambda _=False, idx=i, items=feed: self.audio.start_radio(items, idx))
         pt = self.btn_radio_playlist.mapToGlobal(QPoint(0, 0))
         mh = menu.sizeHint().height()
@@ -4395,7 +4651,7 @@ class NotebookMessengerWindow(QMainWindow):
         elif cur is not None:
             prefix = f"[{idx + 1}/{len(q)}] " if (q and idx >= 0) else ""
             raw_excerpt = str(cur.get("note_excerpt") or cur.get("title") or "🎙️").strip()
-            note_icon = str(cur.get("note_icon") or "🎙️").strip()
+            note_icon = str(cur.get("icon") or cur.get("note_icon") or "🎙️").strip()
             display_body = raw_excerpt[len(note_icon):].strip() if raw_excerpt.startswith(note_icon) else raw_excerpt
             excerpt = display_body if len(display_body) <= 36 else (display_body[:35] + "…")
             when = cur.get("created_at") or ""
@@ -4557,7 +4813,10 @@ class NotebookMessengerWindow(QMainWindow):
     def build_palette_commands(self) -> list[PaletteCommand]:
         t = self.i18n.t
         action = t("palette_kind_action")
-        cmds: list[PaletteCommand] = []
+        cmds: list[PaletteCommand] = [
+            PaletteCommand("🎙️", t("btn_quick_voice_note"), action, self._on_open_quick_voice),
+            PaletteCommand("🔄", t("btn_usb_sync"), action, self._on_open_usb_sync),
+        ]
         for nt_key in NOTE_TYPES:
             cmds.append(PaletteCommand(
                 NOTE_TYPE_ICONS[nt_key],
@@ -4578,6 +4837,8 @@ class NotebookMessengerWindow(QMainWindow):
             PaletteCommand("📻", t("btn_radio").split(" ", 1)[-1], action, self._on_toggle_radio_bar),
             PaletteCommand("📊", t("stats_dlg_title"), action, self._on_open_statistics),
             PaletteCommand("📤", t("btn_export"), action, self._on_export),
+            PaletteCommand("🎙️", t("btn_export_voice_notes"), action, self._on_export_voice_notes),
+            PaletteCommand("📥", t("btn_import_voice_notes"), action, self._on_import_voice_notes),
             PaletteCommand("ℹ️", t("btn_about"), action, self._on_about),
             PaletteCommand("☰", t("tip_toggle_sidebar"), action, self._on_toggle_sidebar),
         ]

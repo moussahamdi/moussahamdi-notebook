@@ -116,5 +116,6 @@ class AudioAttachment(Base):
     comment_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("note_comments.id", ondelete="CASCADE"), nullable=True)
     filename: Mapped[str] = mapped_column(String(260), nullable=False)
     title: Mapped[str] = mapped_column(String(200), default="")
+    icon: Mapped[str] = mapped_column(String(16), default="")
     duration_ms: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

@@ -6,6 +6,8 @@ import array
 import math
 import os
 import struct
+import threading
+import time
 import uuid
 import wave
 from pathlib import Path
@@ -13,6 +15,8 @@ from typing import Any
 
 from PySide6.QtCore import QElapsedTimer, QEvent, QLoggingCategory, QObject, QTimer, QUrl, Qt, Signal
 from PySide6.QtWidgets import QApplication, QLineEdit, QPlainTextEdit, QTextEdit
+
+from notebook_app.services.noise_reduction import reduce_noise
 
 try:
     from PySide6.QtMultimedia import (
@@ -134,9 +138,8 @@ def clean_recorded_wav(file_path: str | Path) -> bool:
     Pipeline (pure Python stdlib):
     1. Downmix to mono if multi-channel + remove DC offset (eliminates hum/clicks).
     2. 85 Hz 1st-order high-pass filter (removes 50/60 Hz mains hum & laptop fan rumble).
-    3. Adaptive noise-floor soft-knee expander with smooth attack/release (reduces background
-       static/hiss during quiet segments without chopping speech).
-    4. Safe peak normalization (capped at +9.5 dB) with soft tanh limiting & 5 ms edge fades.
+    3. Spectral noise reduction (see :mod:`notebook_app.services.noise_reduction`).
+    4. Loudness normalization (up to +27 dB for weak microphones), soft limiting & 5 ms fades.
     """
     p = Path(file_path)
     if p.suffix.lower() != ".wav" or not p.is_file():
@@ -180,67 +183,28 @@ def clean_recorded_wav(file_path: str | Path) -> bool:
     if peak_raw < 1.0:
         return False
 
-    # 3. Adaptive background noise floor estimation + soft-knee expander (20 ms frames)
+    # 3. Spectral noise reduction (works during speech too, not only in the pauses)
+    hp = reduce_noise(hp, sr)
+
+    # 4. Loudness: make the voice audible even when the microphone level is weak
     frame_len = max(64, int(sr * 0.02))
-    frame_rms: list[float] = []
-    for start in range(0, n, frame_len):
-        end = min(n, start + frame_len)
-        seg = hp[start:end]
-        e = sum(v * v for v in seg) / float(len(seg))
-        frame_rms.append(math.sqrt(e))
-
-    sorted_rms = sorted(frame_rms)
-    noise_floor = sorted_rms[max(0, int(len(sorted_rms) * 0.15))]
-    speech_ref = sorted_rms[min(len(sorted_rms) - 1, int(len(sorted_rms) * 0.90))]
-    # Only engage noise suppression when there is meaningful dynamic separation above noise floor
-    use_gate = noise_floor > 25.0 and speech_ref > noise_floor * 2.2
-    thresh = noise_floor * 1.8
-    min_gain = 0.14  # ~ -17 dB gentle hiss attenuation during pauses (natural, never dead silence)
-
-    if use_gate:
-        frame_gains: list[float] = []
-        for rms in frame_rms:
-            if rms >= thresh:
-                frame_gains.append(1.0)
-            elif rms <= noise_floor * 0.85:
-                frame_gains.append(min_gain)
-            else:
-                ratio = (rms - noise_floor * 0.85) / max(1e-6, thresh - noise_floor * 0.85)
-                # Smooth cubic ease so voice onset/tail stays natural
-                smooth_r = ratio * ratio * (3.0 - 2.0 * ratio)
-                frame_gains.append(min_gain + (1.0 - min_gain) * smooth_r)
-
-        # Temporal smoothing across frames (fast attack ~1 frame, gentle release ~4 frames)
-        smoothed = [frame_gains[0]]
-        for g in frame_gains[1:]:
-            prev_g = smoothed[-1]
-            if g > prev_g:
-                smoothed.append(prev_g + 0.75 * (g - prev_g))
-            else:
-                smoothed.append(prev_g + 0.25 * (g - prev_g))
-
-        # Apply linearly interpolated per-sample gain (zero zipper noise)
-        peak_after = 0.0
-        for fi, start in enumerate(range(0, n, frame_len)):
-            end = min(n, start + frame_len)
-            g0 = smoothed[fi]
-            g1 = smoothed[fi + 1] if fi + 1 < len(smoothed) else g0
-            span = max(1, end - start)
-            step = (g1 - g0) / float(span)
-            g = g0
-            for idx in range(start, end):
-                val = hp[idx] * g
-                hp[idx] = val
-                av = abs(val)
-                if av > peak_after:
-                    peak_after = av
-                g += step
-    else:
-        peak_after = peak_raw
-
-    # 4. Safe peak normalization (cap boost at 3.0x so silent room tone is never amplified into hiss)
-    target_peak = 27850.0  # ~ -1.4 dBFS
-    norm_gain = min(3.0, target_peak / peak_after) if peak_after > 120.0 else 1.0
+    frames = [hp[i : i + frame_len] for i in range(0, n - frame_len + 1, frame_len)] or [hp]
+    rms = sorted(math.sqrt(sum(v * v for v in f) / float(len(f))) for f in frames)
+    residual = rms[int(len(rms) * 0.10)]   # noise left in the pauses
+    speech = rms[int(len(rms) * 0.95)]     # loud speech
+    # 95th percentile of frame peaks, so one mouse click cannot keep the voice quiet
+    peak_ref = sorted(max(map(abs, f)) for f in frames)[int(len(frames) * 0.95)]
+    target_speech = 7000.0  # ~ -13 dBFS
+    target_peak = 27850.0   # ~ -1.4 dBFS
+    max_gain = 24.0         # +27.6 dB
+    norm_gain = 1.0
+    if speech > 8.0 and (speech > residual * 3.0 or residual < 30.0):
+        wanted = max(1.0, min(max_gain, target_speech / speech))
+        low_noise = 330.0 / residual if residual > 0.0 else max_gain  # keep leftover noise low...
+        audible = min(wanted, max(1.0, 3500.0 / speech))              # ...but the voice comes first
+        norm_gain = min(wanted, max(low_noise, audible))
+    if peak_ref > 0.0:
+        norm_gain = min(norm_gain, target_peak / peak_ref)
 
     # 5. Soft limiting + 5 ms fade-in / fade-out to prevent start/stop clicks
     fade_len = min(n // 4, max(16, int(sr * 0.005)))
@@ -267,14 +231,50 @@ def clean_recorded_wav(file_path: str | Path) -> bool:
             wf.setsampwidth(2)
             wf.setframerate(sr)
             wf.writeframes(cleaned.tobytes())
-        os.replace(tmp_path, p)
-        return True
+        for attempt in range(40):
+            if not p.is_file():  # deleted while we were processing
+                tmp_path.unlink(missing_ok=True)
+                return False
+            try:
+                os.replace(tmp_path, p)
+                return True
+            except PermissionError:  # Windows: file is open in the player
+                if attempt == 39:
+                    raise
+                time.sleep(0.5)
     except Exception:
         try:
             tmp_path.unlink(missing_ok=True)
         except OSError:
             pass
         return False
+
+
+# A finished recording quieter than this has no usable voice (dead, muted or wrong microphone).
+LOW_MIC_LEVEL = 600.0  # ~ -35 dBFS
+
+
+def recorded_speech_level(file_path: str | Path) -> float:
+    """RMS of the louder 20 ms frames of a 16-bit WAV (-1 if it cannot be read)."""
+    try:
+        with wave.open(str(file_path), "rb") as wf:
+            if wf.getsampwidth() != 2:
+                return -1.0
+            sr, nch = wf.getframerate(), wf.getnchannels()
+            raw = wf.readframes(wf.getnframes())
+    except Exception:
+        return -1.0
+    mono = _pcm_bytes_to_mono_int16(raw, channels=nch)
+    frame_len = max(64, int(sr * 0.02))
+    levels = []
+    for i in range(0, len(mono) - frame_len + 1, frame_len):
+        f = mono[i : i + frame_len]
+        mean = sum(f) / float(frame_len)  # ignore any DC offset
+        levels.append(math.sqrt(max(0.0, sum(v * v for v in f) / float(frame_len) - mean * mean)))
+    if not levels:
+        return -1.0
+    levels.sort()
+    return levels[int(len(levels) * 0.95)]
 
 
 class AudioController(QObject):
@@ -966,11 +966,10 @@ class AudioController(QObject):
                     fmt.setSampleFormat(qfmt)
                     if device.isFormatSupported(fmt):
                         return fmt, tag
-        tag = "int16"
-        if pref.sampleFormat() == QAudioFormat.Float:
-            tag = "float32"
-        elif pref.sampleFormat() == QAudioFormat.Int32:
-            tag = "int32"
+        tags = {QAudioFormat.Int16: "int16", QAudioFormat.Float: "float32", QAudioFormat.Int32: "int32"}
+        tag = tags.get(pref.sampleFormat())
+        if tag is None:  # caller falls back to QMediaRecorder
+            raise ValueError("UNSUPPORTED_SAMPLE_FORMAT")
         return pref, tag
 
     def _write_pcm_buffer_to_wav(self, target: Path) -> bool:
@@ -1026,11 +1025,21 @@ class AudioController(QObject):
                     pass
             return None
         if actual is not None and actual.exists():
-            clean_recorded_wav(actual)
             dur = probe_wav_duration_ms(actual) or elapsed
+            # Non-daemon on purpose: if the app is closed, Python waits for the file to be finished.
+            threading.Thread(target=self._clean_and_check, args=(actual,), name="voice-cleanup").start()
             self.recording_finished.emit(str(actual), dur)
             return str(actual), dur
         return None
+
+    def _clean_and_check(self, path: Path) -> None:
+        """Worker thread: clean the file, then warn if there is no audible voice in it."""
+        clean_recorded_wav(path)
+        if 0.0 <= recorded_speech_level(path) < LOW_MIC_LEVEL:
+            try:
+                self.recording_error.emit("MIC_LEVEL_LOW")  # delivered on the UI thread
+            except RuntimeError:  # window already closed
+                pass
 
     def _on_recorder_state_changed(self, state) -> None:
         if not _HAS_MULTIMEDIA:
@@ -1071,7 +1080,7 @@ class AudioController(QObject):
                 buf_bytes = int(fmt.bytesForDuration(250_000))
                 if buf_bytes > 0:
                     src.setBufferSize(buf_bytes)
-                src.setVolume(0.85)
+                src.setVolume(1.0)
                 self._pcm_buf = bytearray()
                 self._pcm_rate = int(fmt.sampleRate()) or 48000
                 self._pcm_channels = int(fmt.channelCount()) or 1
@@ -1094,7 +1103,7 @@ class AudioController(QObject):
                 native_sr = int(pref.sampleRate()) if 16000 <= int(pref.sampleRate() or 0) <= 48000 else 48000
                 self._capture = QMediaCaptureSession(self)
                 self._audio_in = QAudioInput(device, self)
-                self._audio_in.setVolume(0.85)
+                self._audio_in.setVolume(1.0)
                 self._recorder = QMediaRecorder(self)
                 mfmt = QMediaFormat(QMediaFormat.Wave)
                 mfmt.setAudioCodec(QMediaFormat.AudioCodec.Wave)

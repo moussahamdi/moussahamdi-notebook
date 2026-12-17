@@ -1,4 +1,4 @@
-"""MOUSSAHAMDI Notebook 1.5.0 Gold — Automated test suite (run: pytest  or  python tests/test_notebook_app.py)."""
+"""MOUSSAHAMDI Notebook 1.6.5 Gold — Automated test suite (run: pytest  or  python tests/test_notebook_app.py)."""
 
 from __future__ import annotations
 
@@ -224,7 +224,7 @@ def test_ui_and_calendar_views() -> None:
             win = NotebookMessengerWindow(svc, lang="ar", theme="light", scheme="emerald")
             app.processEvents()
 
-            assert __version__ == "1.5.0"
+            assert __version__ == "1.6.5"
             assert win.windowTitle() == __full_title__
 
             # Verify 6-View CalendarDialog
@@ -635,8 +635,8 @@ def test_splash_screen_bootstrap_and_release_version() -> None:
                 assert sp.is_closed
         app.processEvents()
 
-        # 6. release 1.5.0: version constants agree everywhere
-        assert __version__ == "1.5.0" and __release_tag__ == "1.5.0 Gold" and __full_title__ == "MOUSSAHAMDI Notebook 1.5.0 Gold"
+        # 6. release 1.6.5: version constants agree everywhere
+        assert __version__ == "1.6.5" and __release_tag__ == "1.6.5 Gold" and __full_title__ == "MOUSSAHAMDI Notebook 1.6.5 Gold"
         # (pyproject.toml / CHANGELOG.md / packaging files are not part of the flat bundle)
         print("[PASS] 7. Splash Screen, Start-up Bootstrap, Opt-out, 6 Languages & Release 1.2.0 Consistency")
     finally:
@@ -755,8 +755,10 @@ def test_window_pattern_single_line_chips_and_home_breadcrumb() -> None:
                 app.processEvents()
             cat_boxes = win._content_host.findChildren(QFrame, "ForumCategoryBox")
             assert len(cat_boxes) >= 3, "Expected ForumCategoryBox widgets on Home"
-            first_cat_top = cat_boxes[0].mapTo(win.content_card, cat_boxes[0].rect().topLeft()).y()
-            assert first_cat_top <= 16, f"Home content must start immediately at top of content_card, y={first_cat_top}"
+            voice_banners = win._content_host.findChildren(QFrame, "HomeVoiceSyncBanner")
+            assert len(voice_banners) == 1, "Expected prominent HomeVoiceSyncBanner at top of Home"
+            first_top = voice_banners[0].mapTo(win.content_card, voice_banners[0].rect().topLeft()).y()
+            assert first_top <= 16, f"Home Voice+Sync banner must start immediately at top of content_card, y={first_top}"
             b_plain = next(b for b in cat_boxes if any("تصنيف بلا وصف" in l.text() for l in b.findChildren(QLabel)))
             b_desc = next(b for b in cat_boxes if any("تصنيف بوصف" in l.text() for l in b.findChildren(QLabel)))
             assert b_desc.height() == b_plain.height(), f"Category description must not add height: {b_desc.height()} vs {b_plain.height()}"
@@ -883,11 +885,11 @@ def test_v140_taskbar_favorites_search_copy_comments_and_audio() -> None:
             assert fs == QRect(48, 27, 1824, 1026), fs
             assert compute_fullscreen_margins(QRect(0, 0, 1920, 1080), margin_ratio=0.05) == (48, 27, 48, 27)
 
-            # 2. About dialog displays 1.5.0 Gold
+            # 2. About dialog displays 1.6.5 Gold
             ar_i18n = I18n("ar")
             about = AboutDialog(ar_i18n, db.db_path, theme="light", scheme="emerald")
             about_texts = " ".join(lbl.text() for lbl in about.findChildren(QLabel))
-            assert "1.5.0" in about_texts
+            assert "1.6.5" in about_texts
             about.close()
 
             # 3. Fixed icon combo: wide enough, dedicated objectName, non-empty tooltips
@@ -968,7 +970,8 @@ def test_v140_taskbar_favorites_search_copy_comments_and_audio() -> None:
             }
             assert gear_keys == {
                 "search", "img_search", "calendar", "units", "currencies", "new_section",
-                "appearance", "theme", "language", "radio", "statistics", "export", "about",
+                "appearance", "theme", "language", "radio", "statistics", "export",
+                "export_voice", "import_voice", "usb_sync", "about",
             }, gear_keys
             # Verify toggling theme via the gear menu action works cleanly
             theme_act = next(a for a in gear_menu.actions() if a.data() == "theme")
@@ -1628,6 +1631,575 @@ def test_radio_reliability_and_ffmpeg_log_suppression() -> None:
             db.dispose()
 
 
+def test_suggested_tags_200_six_languages_and_editor_ui() -> None:
+    from notebook_app.core.suggested_tags import (
+        COMMON_TAGS,
+        COMMON_TAGS_COUNT,
+        DEFAULT_SUGGESTION_BATCH_SIZE,
+        SuggestedTagDeck,
+        get_common_tags,
+    )
+    from notebook_app.services.validators import split_tags
+    from notebook_app.ui.dialogs.note_dialog import NoteEditorDialog
+
+    # 1. Catalog verification: exactly 200 unique, clean tags in all 6 languages + translations
+    assert COMMON_TAGS_COUNT == 200
+    for lang in SUPPORTED_LANGS:
+        tags = get_common_tags(lang)
+        assert lang in COMMON_TAGS
+        assert len(tags) == 200, f"Expected 200 tags for {lang}, got {len(tags)}"
+        lowered = [t.lower() for t in tags]
+        assert len(set(lowered)) == 200, f"Duplicate tags found in {lang}"
+        for tg in tags:
+            assert tg == tg.strip() and tg, f"Blank tag in {lang}"
+            assert split_tags(tg) == [tg], f"Tag contains invalid delimiter in {lang}: {tg!r}"
+
+        i18n = I18n(lang)
+        for key in ("lbl_suggested_tags", "btn_shuffle_tags", "tip_shuffle_tags"):
+            txt = i18n.t(key)
+            assert txt and txt != key, f"Missing translation {key} for {lang}"
+        assert "test" in i18n.t("tip_toggle_suggested_tag", tag="test")
+
+        # Deck covers all 200 tags cleanly across 20 consecutive batches of 10
+        deck = SuggestedTagDeck(lang)
+        covered: set[str] = set()
+        prev_batch: list[str] = []
+        for _ in range(20):
+            batch = deck.next_batch(10, avoid=prev_batch)
+            assert len(batch) == 10
+            assert not (set(x.lower() for x in batch) & set(x.lower() for x in prev_batch))
+            covered.update(x.lower() for x in batch)
+            prev_batch = batch
+        assert len(covered) == 200, f"Deck did not cover all 200 tags for {lang}"
+
+    # 2. NoteEditorDialog UI verification across all 6 languages (add/remove/sync/shuffle)
+    app = QApplication.instance() or QApplication([])
+    sections = [{"id": 1, "name": "General", "icon": "📝"}]
+    for lang in SUPPORTED_LANGS:
+        i18n = I18n(lang)
+        catalog_set = set(get_common_tags(lang))
+        dlg = NoteEditorDialog(i18n, theme="light", scheme="emerald", sections=sections, default_section_id=1)
+        try:
+            assert dlg.btn_shuffle_tags.text() == i18n.t("btn_shuffle_tags")
+            first_batch = list(dlg._current_suggested_tags)
+            assert len(first_batch) == DEFAULT_SUGGESTION_BATCH_SIZE
+            assert set(first_batch).issubset(catalog_set)
+
+            # Click first two suggested chips -> added to tags_ed & marked checked
+            t0, t1 = first_batch[0], first_batch[1]
+            dlg._tag_suggestion_btns[t0].click()
+            app.processEvents()
+            assert split_tags(dlg.tags_ed.text()) == [t0]
+            assert dlg._tag_suggestion_btns[t0].isChecked()
+
+            dlg._tag_suggestion_btns[t1].click()
+            app.processEvents()
+            assert split_tags(dlg.tags_ed.text()) == [t0, t1]
+            assert dlg._tag_suggestion_btns[t1].isChecked()
+
+            # Click first chip again -> removed from tags_ed & unchecked
+            dlg._tag_suggestion_btns[t0].click()
+            app.processEvents()
+            assert split_tags(dlg.tags_ed.text()) == [t1]
+            assert not dlg._tag_suggestion_btns[t0].isChecked()
+
+            # Manual text edit syncs chip checked state
+            t2 = first_batch[2]
+            dlg.tags_ed.setText(f"{t1}, {t2}")
+            app.processEvents()
+            assert dlg._tag_suggestion_btns[t1].isChecked()
+            assert dlg._tag_suggestion_btns[t2].isChecked()
+
+            # Click "Change suggestions" -> fresh batch, excluding already selected & previous batch
+            dlg.btn_shuffle_tags.click()
+            app.processEvents()
+            second_batch = list(dlg._current_suggested_tags)
+            assert len(second_batch) == DEFAULT_SUGGESTION_BATCH_SIZE
+            assert set(second_batch).issubset(catalog_set)
+            assert not (set(second_batch) & set(first_batch)), f"Shuffle repeated previous batch in {lang}"
+            assert t1 not in second_batch and t2 not in second_batch
+            # Already-entered tags remain preserved in tags_ed and get_payload()
+            assert split_tags(dlg.get_payload()["tags"]) == [t1, t2]
+        finally:
+            dlg.close()
+            dlg.deleteLater()
+            app.processEvents()
+
+    print("[PASS] 13. 200 Common Suggested Tags in All 6 Languages & NoteEditorDialog Shuffle/Toggle UI")
+
+
+def test_compound_two_column_layout_and_keyboard_navigation() -> None:
+    from PySide6.QtCore import QEvent
+    from PySide6.QtGui import QKeyEvent
+    from PySide6.QtWidgets import QPushButton, QTextEdit
+
+    from notebook_app.ui.dialogs.about_dialog import AboutDialog
+    from notebook_app.ui.dialogs.currency_dialog import CurrencyRatesDialog
+    from notebook_app.ui.dialogs.note_dialog import (
+        DescriptionEditorDialog,
+        ImageDescriptorDialog,
+        NoteEditorDialog,
+        SectionEditorDialog,
+    )
+    from notebook_app.ui.dialogs.unit_converter_dialog import UnitConverterDialog
+
+    app = QApplication.instance() or QApplication([])
+    sections = [{"id": 1, "name": "عام", "icon": "📝"}]
+
+    # 1. RTL (Arabic): Simple = 1 column; All 12 Compound Types = 2 columns (Col1 Right -> Col2 Left)
+    dlg_ar = NoteEditorDialog(I18n("ar"), theme="light", scheme="emerald", sections=sections, default_section_id=1)
+    try:
+        dlg_ar.show()
+        app.processEvents()
+        # Simple note uses 1 column
+        assert dlg_ar._col2_widget.isHidden()
+        assert dlg_ar._meta_panel.parentWidget() is dlg_ar._col1_widget
+        assert dlg_ar.body_ed.tabChangesFocus()
+
+        # Every compound type switches cleanly to 2 columns with Col1 on the right and Col2 on the left
+        for nt in NOTE_TYPES:
+            if nt == "simple":
+                continue
+            dlg_ar._on_type_chip_clicked(nt)
+            app.processEvents()
+            assert not dlg_ar._col2_widget.isHidden(), f"Expected 2-column mode for compound type {nt}"
+            assert dlg_ar._meta_panel.parentWidget() is dlg_ar._col2_widget
+            assert dlg_ar._col1_widget.x() > dlg_ar._col2_widget.x(), (
+                f"In RTL, Col1 must be on the right of Col2 for {nt}: "
+                f"col1.x={dlg_ar._col1_widget.x()}, col2.x={dlg_ar._col2_widget.x()}"
+            )
+            assert abs(dlg_ar._col1_widget.y() - dlg_ar._col2_widget.y()) <= 6
+            assert dlg_ar.height() <= 700, f"Compound dialog too tall for {nt}: {dlg_ar.height()}px"
+
+        # Verify Citation QTextEdit also passes Tab focus
+        dlg_ar._on_type_chip_clicked("citation")
+        app.processEvents()
+        assert dlg_ar.cit_quote_ed.tabChangesFocus()
+
+        # Verify exact keyboard tab order on Contact compound form:
+        # Header -> Col1 (Right, top->bottom) -> Col2 (Left, top->bottom) -> Footer buttons
+        dlg_ar._on_type_chip_clicked("contact")
+        app.processEvents()
+        chain = dlg_ar._kb_nav.chain
+        assert dlg_ar.sec_combo in chain
+        assert dlg_ar.body_ed in chain
+        assert dlg_ar.c_name_ed in chain
+        assert dlg_ar.c_email_ed in chain
+        assert dlg_ar.c_lng_ed in chain
+        assert dlg_ar.tags_ed in chain
+        assert dlg_ar.btn_shuffle_tags in chain
+        assert dlg_ar.chk_pinned in chain
+        assert dlg_ar.btn_add_img in chain
+        assert dlg_ar.btn_cancel in chain
+        assert dlg_ar.btn_save in chain
+
+        idx = chain.index
+        assert (
+            idx(dlg_ar.sec_combo)
+            < idx(dlg_ar.body_ed)
+            < idx(dlg_ar.c_name_ed)
+            < idx(dlg_ar.c_email_ed)
+            < idx(dlg_ar.c_lng_ed)
+            < idx(dlg_ar.tags_ed)
+            < idx(dlg_ar.btn_shuffle_tags)
+            < idx(dlg_ar.chk_pinned)
+            < idx(dlg_ar.btn_add_img)
+            < idx(dlg_ar.btn_cancel)
+            < idx(dlg_ar.btn_save)
+        ), "Tab order must flow Header -> Col1 -> Col2 -> Footer buttons"
+
+        for w in chain:
+            assert w.focusPolicy() == Qt.StrongFocus, f"Widget {w} missing StrongFocus"
+
+        # Pressing Enter on focused btn_shuffle_tags clicks it and rotates suggested tags
+        before_tags = list(dlg_ar._current_suggested_tags)
+        dlg_ar.btn_shuffle_tags.setFocus(Qt.TabFocusReason)
+        app.processEvents()
+        ev_enter = QKeyEvent(QEvent.KeyPress, Qt.Key_Return, Qt.NoModifier)
+        QApplication.sendEvent(dlg_ar.btn_shuffle_tags, ev_enter)
+        app.processEvents()
+        assert list(dlg_ar._current_suggested_tags) != before_tags
+
+        # Pressing Left arrow in RTL on btn_cancel advances focus to btn_save; Right moves back
+        dlg_ar.btn_cancel.setFocus(Qt.TabFocusReason)
+        app.processEvents()
+        QApplication.sendEvent(dlg_ar.btn_cancel, QKeyEvent(QEvent.KeyPress, Qt.Key_Left, Qt.NoModifier))
+        app.processEvents()
+        assert app.focusWidget() is dlg_ar.btn_save
+        QApplication.sendEvent(dlg_ar.btn_save, QKeyEvent(QEvent.KeyPress, Qt.Key_Right, Qt.NoModifier))
+        app.processEvents()
+        assert app.focusWidget() is dlg_ar.btn_cancel
+
+        # Dynamic row addition updates keyboard chain to include newly added inputs & delete button
+        dlg_ar._add_phone_row("Work", "+201000000000")
+        app.processEvents()
+        new_chain = dlg_ar._kb_nav.chain
+        _pw, l_ed, n_ed = dlg_ar._phone_rows[-1]
+        assert l_ed in new_chain and n_ed in new_chain
+        assert new_chain.index(l_ed) < new_chain.index(n_ed) < new_chain.index(dlg_ar.tags_ed)
+    finally:
+        dlg_ar.close()
+        dlg_ar.deleteLater()
+        app.processEvents()
+
+    # 2. LTR (English): Col1 on LEFT, Col2 on RIGHT
+    dlg_en = NoteEditorDialog(I18n("en"), theme="dark", scheme="ocean", sections=sections, default_section_id=1)
+    try:
+        dlg_en.show()
+        dlg_en._on_type_chip_clicked("appointment")
+        app.processEvents()
+        assert not dlg_en._col2_widget.isHidden()
+        assert dlg_en._col1_widget.x() < dlg_en._col2_widget.x(), "In LTR, Col1 must be on the left of Col2"
+        chain_en = dlg_en._kb_nav.chain
+        assert chain_en.index(dlg_en.appt_start_ed) < chain_en.index(dlg_en.appt_end_ed) < chain_en.index(dlg_en.tags_ed)
+    finally:
+        dlg_en.close()
+        dlg_en.deleteLater()
+        app.processEvents()
+
+    # 3. Other form dialogs all have keyboard navigation reaching inputs, QTextEdits, and buttons
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_dir = Path(tmp)
+        db = DatabaseManager(tmp_dir / "kb_nav.db")
+        try:
+            svc = NoteService(db)
+            other_dialogs = [
+                SectionEditorDialog(I18n("ar"), sections=sections),
+                ImageDescriptorDialog(I18n("ar"), filename="test.png"),
+                DescriptionEditorDialog(I18n("ar"), current_desc="وصف"),
+                UnitConverterDialog(I18n("ar")),
+                CurrencyRatesDialog(svc, I18n("ar")),
+                AboutDialog(I18n("ar"), db_path=tmp_dir / "kb_nav.db"),
+            ]
+            for d in other_dialogs:
+                try:
+                    nav = getattr(d, "_keyboard_nav", None)
+                    assert nav is not None, f"{type(d).__name__} missing FormKeyboardNavigator"
+                    ch = nav.chain
+                    assert ch, f"{type(d).__name__} has empty focus chain"
+                    assert any(isinstance(w, QPushButton) for w in ch), f"{type(d).__name__} buttons not in tab chain"
+                    for te in d.findChildren(QTextEdit):
+                        assert te.tabChangesFocus(), f"{type(d).__name__} QTextEdit still traps Tab"
+                finally:
+                    d.close()
+                    d.deleteLater()
+            app.processEvents()
+        finally:
+            db.dispose()
+
+    print("[PASS] 14. Two-Column Compound Note Editor Layout (RTL/LTR) & Full Keyboard Navigation Across All Forms")
+
+
+def test_voice_notes_export_and_import() -> None:
+    import wave as _wave
+    import zipfile as _zipfile
+
+    def _make_wav(path: Path, seconds: float = 0.25, sr: int = 16000) -> Path:
+        n = int(sr * seconds)
+        with _wave.open(str(path), "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(sr)
+            wf.writeframes(b"\x10\x00" * n)
+        return path
+
+    # 1. Verify all 6 languages have all voice export/import i18n keys
+    for lang in SUPPORTED_LANGS:
+        i18n = I18n(lang)
+        for key in (
+            "btn_export_voice_notes",
+            "btn_import_voice_notes",
+            "tip_audio_export",
+            "voice_export_empty",
+            "voice_clip_export_success",
+            "voice_import_empty",
+        ):
+            assert i18n.t(key) != key and i18n.t(key).strip()
+        assert "3" in i18n.t("voice_export_success", clips=3, notes=2)
+        assert "3" in i18n.t("voice_import_success", clips=3, notes=2)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_dir = Path(tmp)
+        db_src = DatabaseManager(tmp_dir / "src.db")
+        db_dst = DatabaseManager(tmp_dir / "dst.db")
+        try:
+            svc_src = NoteService(db_src)
+            svc_src.seed_if_empty()
+            sec_id = svc_src.list_note_accepting_sections()[0]["id"]
+
+            wav1 = _make_wav(tmp_dir / "meeting_memo.wav", 0.30)
+            wav2 = _make_wav(tmp_dir / "comment_reply.wav", 0.20)
+            wav3 = _make_wav(tmp_dir / "standalone_idea.wav", 0.15)
+
+            n1 = svc_src.create_note(
+                "ملاحظة صوتية مهمة حول خطة العمل الأسبوعية",
+                tags="عمل، صوت",
+                is_pinned=True,
+                section_id=sec_id,
+                icon="🎙️",
+            )
+            au1 = svc_src.add_audio_attachment(n1["id"], wav1, title="تسجيل الاجتماع", duration_ms=300)
+            cm1 = svc_src.add_comment(
+                n1["id"],
+                "تعليق صوتي إضافي على الاجتماع",
+                icon="💬",
+                audio_path=wav2,
+                audio_duration_ms=200,
+                audio_title="رد صوتي",
+            )
+            assert cm1["audio_attachments"]
+
+            # 2. Export single voice clip and verify exact byte fidelity
+            single_out = tmp_dir / "exported_single" / "clip_copy.wav"
+            res_single = svc_src.export_audio_clip(au1["id"], single_out)
+            assert Path(res_single["export_file"]).read_bytes() == wav1.read_bytes()
+
+            # 3. Full export_with_images also exports audio/ files
+            json_out = tmp_dir / "full_export" / "notes.json"
+            exp_full = svc_src.export_with_images(json_out)
+            assert exp_full["audio_count"] >= 1
+            assert (tmp_dir / "full_export" / "audio").is_dir()
+
+            # 4. Export all voice notes to portable .zip archive
+            archive_zip = tmp_dir / "voice_backup.zip"
+            res_exp = svc_src.export_voice_notes(archive_zip)
+            assert res_exp["clips_count"] == 2
+            assert res_exp["notes_count"] == 1
+            assert archive_zip.is_file()
+
+            # 5. Import .zip archive into brand-new empty DB and verify full restoration
+            svc_dst = NoteService(db_dst)
+            res_imp = svc_dst.import_voice_notes(archive_zip)
+            assert res_imp["clips_count"] == 2
+            assert res_imp["notes_count"] == 1
+            imported_note = svc_dst.get_note(res_imp["note_ids"][0])
+            assert imported_note is not None
+            assert "خطة العمل" in imported_note["body"]
+            assert imported_note["is_pinned"] is True
+            assert "عمل" in imported_note["tags_list"]
+            assert len(imported_note["audio_attachments"]) == 1
+            assert imported_note["audio_attachments"][0]["title"] == "تسجيل الاجتماع"
+            assert imported_note["audio_attachments"][0]["duration_ms"] == 300
+            assert Path(imported_note["audio_attachments"][0]["path"]).read_bytes() == wav1.read_bytes()
+            imported_comments = svc_dst.list_comments(imported_note["id"])
+            assert len(imported_comments) == 1
+            assert len(imported_comments[0]["audio_attachments"]) == 1
+            assert imported_comments[0]["audio_attachments"][0]["title"] == "رد صوتي"
+            assert Path(imported_comments[0]["audio_attachments"][0]["path"]).read_bytes() == wav2.read_bytes()
+
+            # 6. Import standalone audio file directly
+            res_raw = svc_dst.import_voice_notes([wav3])
+            assert res_raw["clips_count"] == 1 and res_raw["notes_count"] == 1
+            n_raw = svc_dst.get_note(res_raw["note_ids"][0])
+            assert n_raw is not None and len(n_raw["audio_attachments"]) == 1
+            assert Path(n_raw["audio_attachments"][0]["path"]).read_bytes() == wav3.read_bytes()
+
+            # 7. Plain zip (without manifest) + zip-slip rejection
+            plain_zip = tmp_dir / "plain_audio.zip"
+            with _zipfile.ZipFile(plain_zip, "w") as zf:
+                zf.write(wav3, arcname="folder/safe_clip.wav")
+                zf.writestr("../evil.wav", b"RIFF0000WAVE")
+            res_plain = svc_dst.import_voice_notes(plain_zip)
+            assert res_plain["clips_count"] == 1 and res_plain["notes_count"] == 1
+            assert not (db_dst.audio_dir.parent / "evil.wav").exists()
+
+            # 8. UI integration checks: AudioClipWidget export btn, Radio Bar buttons, Settings Menu & Palette
+            app = QApplication.instance() or QApplication([])
+            win = NotebookMessengerWindow(svc_dst, lang="ar", theme="light", scheme="emerald")
+            try:
+                app.processEvents()
+                menu = win._build_settings_gear_menu()
+                menu_keys = {a.data() for a in menu.actions() if a.data()}
+                assert "export_voice" in menu_keys and "import_voice" in menu_keys
+                assert win.btn_radio_export_voice.toolTip() == win.i18n.t("btn_export_voice_notes")
+                assert win.btn_radio_import_voice.toolTip() == win.i18n.t("btn_import_voice_notes")
+                pal_titles = {c.title for c in win.build_palette_commands()}
+                assert win.i18n.t("btn_export_voice_notes") in pal_titles
+                assert win.i18n.t("btn_import_voice_notes") in pal_titles
+
+                win.open_note_detail(imported_note["id"])
+                app.processEvents()
+                assert win._audio_widgets, "Expected AudioClipWidget on note detail"
+                aw = win._audio_widgets[0]
+                assert aw.btn_export is not None
+                aw.export_requested.disconnect(win._on_export_single_audio_clip)
+                fired: list[dict] = []
+                aw.export_requested.connect(lambda c: fired.append(c))
+                aw.btn_export.click()
+                assert len(fired) == 1 and fired[0]["id"] == aw.clip["id"]
+            finally:
+                win.close()
+                win.deleteLater()
+                app.processEvents()
+        finally:
+            db_src.dispose()
+            db_dst.dispose()
+
+    print("[PASS] 15. Voice Notes Export & Import (Single Clip, Portable ZIP Archive, Standalone Audio, Zip-Slip Guard & UI)")
+
+
+def test_spectral_noise_reduction_and_low_mic_handling() -> None:
+    import array as _array
+    import math as _math
+    import random as _random
+    import wave as _wave
+
+    from notebook_app.services.audio_service import LOW_MIC_LEVEL, clean_recorded_wav, recorded_speech_level
+    from notebook_app.services.noise_reduction import reduce_noise
+
+    def _rms(seg) -> float:
+        return _math.sqrt(sum(v * v for v in seg) / float(max(1, len(seg))))
+
+    def _bursts(sr: int, seconds: float = 3.0) -> list[float]:
+        out = []
+        for i in range(int(sr * seconds)):
+            t = i / sr
+            on = int(t / 0.3) % 2 == 1
+            out.append(sum(3000.0 / h * _math.sin(2 * _math.pi * 180 * h * t) for h in (1, 2, 3, 5)) if on else 0.0)
+        return out
+
+    # 1. Spectral noise reduction works during speech AND pauses across sample rates
+    for sr in (16000, 44100, 48000):
+        clean = _bursts(sr)
+        rng = _random.Random(7)
+        noisy = [v + rng.gauss(0.0, 400.0) for v in clean]
+        out = reduce_noise(noisy, sr)
+        assert len(out) == len(noisy)
+        pause = slice(int(sr * 0.65), int(sr * 0.85))
+        speech = slice(int(sr * 0.95), int(sr * 1.15))
+        assert _rms(out[pause]) < 0.3 * _rms(noisy[pause])
+        err_before = _rms([a - b for a, b in zip(noisy[speech], clean[speech])])
+        err_after = _rms([a - b for a, b in zip(out[speech], clean[speech])])
+        assert err_after < 0.6 * err_before
+
+    # 2. Clean speech preserved & edge inputs safe
+    clean48 = _bursts(48000)
+    out48 = reduce_noise(clean48, 48000)
+    assert _rms([a - b for a, b in zip(out48, clean48)]) < 0.08 * _rms(clean48)
+    assert reduce_noise([1.0, -1.0] * 50, 48000) == [1.0, -1.0] * 50
+    assert reduce_noise([0.0] * 48000, 48000) == [0.0] * 48000
+    assert len(reduce_noise([100.0] * 12345, 8000)) == 12345
+
+    # 3. Weak microphone levels + mouse-click spike still normalize to audible speech
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_dir = Path(tmp)
+        for idx, (voice, noise) in enumerate(((0.06, 8.0), (0.2, 60.0), (1.0, 100.0), (2.5, 30.0))):
+            sr = 48000
+            rng = _random.Random(3)
+            samples = [v * voice + rng.gauss(0.0, noise) for v in _bursts(sr)]
+            samples[100] = 20000.0
+            wav_p = tmp_dir / f"mic_{idx}.wav"
+            with _wave.open(str(wav_p), "wb") as wf:
+                wf.setnchannels(1)
+                wf.setsampwidth(2)
+                wf.setframerate(sr)
+                wf.writeframes(_array.array("h", (max(-32767, min(32767, int(v))) for v in samples)).tobytes())
+            assert clean_recorded_wav(wav_p)
+            assert recorded_speech_level(wav_p) > 1500
+
+        # Near-silent clip triggers LOW_MIC_LEVEL detection
+        silent_p = tmp_dir / "dead_mic.wav"
+        with _wave.open(str(silent_p), "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(16000)
+            wf.writeframes(_array.array("h", [5] * 16000).tobytes())
+        assert 0.0 <= recorded_speech_level(silent_p) < LOW_MIC_LEVEL
+
+    # 4. All 6 languages have err_mic_level_low
+    for lang in SUPPORTED_LANGS:
+        txt = I18n(lang).t("err_mic_level_low")
+        assert txt and txt != "err_mic_level_low"
+
+    print("[PASS] 16. Spectral Noise Reduction (voice_fix_v2), Weak-Mic Normalization & Low-Mic Warning")
+
+
+def test_v160_gold_languages_voice_first_random_icons_and_sync():
+    """Verify v1.6.5 Gold: 10 languages (+zh/ja/ru/tr), Voice-First UI, random voice icons & prominent USB Sync."""
+    from notebook_app import __full_title__, __release_tag__, __version__
+    from notebook_app.core.i18n import LANG_LABELS, TRANSLATIONS
+    from notebook_app.core.suggested_tags import COMMON_TAGS, COMMON_TAGS_COUNT
+    from notebook_app.core.theme import SUPPORTED_SCHEMES, scheme_label
+    from notebook_app.core.voice_icons import VOICE_NOTE_ICONS
+    from notebook_app.ui.dialogs.quick_voice_dialog import QuickVoiceNoteDialog
+    from notebook_app.ui.dialogs.usb_sync_dialog import UsbSyncDialog
+
+    assert __version__ == "1.6.5"
+    assert __release_tag__ == "1.6.5 Gold"
+    assert __full_title__ == "MOUSSAHAMDI Notebook 1.6.5 Gold"
+
+    # 1. All 10 languages including zh, ja, ru, tr
+    for req_lang in ("ar", "en", "fr", "es", "de", "it", "zh", "ja", "ru", "tr"):
+        assert req_lang in SUPPORTED_LANGS
+        assert req_lang in LANG_LABELS
+        assert req_lang in TRANSLATIONS
+        assert len(COMMON_TAGS[req_lang]) == COMMON_TAGS_COUNT
+        tr = I18n(req_lang)
+        assert tr.t("btn_quick_voice_note") != "btn_quick_voice_note"
+        assert tr.t("btn_usb_sync") != "btn_usb_sync"
+        assert tr.t("usb_sync_title") != "usb_sync_title"
+        for sc in SUPPORTED_SCHEMES:
+            assert scheme_label(sc, req_lang)
+
+    # 2. Random voice icons avoid recent repeats and persist on Quick Voice Notes
+    app = QApplication.instance() or QApplication(sys.argv)
+    with tempfile.TemporaryDirectory() as tmp:
+        db = DatabaseManager(Path(tmp) / "v160.db")
+        try:
+            svc = NoteService(db)
+            wav1 = _write_dummy_wav(Path(tmp) / "v1.wav", 0.4)
+            wav2 = _write_dummy_wav(Path(tmp) / "v2.wav", 0.4)
+
+            res1 = svc.create_quick_voice_note(wav1, duration_ms=400, title="First Voice")
+            res2 = svc.create_quick_voice_note(wav2, duration_ms=400, title="Second Voice")
+            assert res1["icon"] in VOICE_NOTE_ICONS
+            assert res2["icon"] in VOICE_NOTE_ICONS
+            assert res1["icon"] != res2["icon"], "Consecutive quick voice notes should get distinct random icons"
+            assert res1["audio"]["icon"] == res1["icon"]
+            assert res1["note"]["icon"] == res1["icon"]
+
+            # Re-rolling clip icon updates DB
+            rerolled = svc.update_audio_icon(res1["audio"]["id"])
+            assert rerolled is not None and rerolled["icon"] in VOICE_NOTE_ICONS
+
+            # Voice filter returns only notes with audio
+            sec_id = res1["note"]["section_id"]
+            svc.create_note(body="Plain text note without voice clip", section_id=sec_id)
+            voice_page = svc.list_notes_page(section_id=sec_id, note_types=["voice"])
+            assert len(voice_page["items"]) == 2
+
+            # 3. MainWindow exposes Voice Notes FIRST & Prominent USB Sync buttons
+            win = NotebookMessengerWindow(svc)
+            win.show()
+            app.processEvents()
+            assert hasattr(win, "btn_title_voice") and win.btn_title_voice.isVisible()
+            assert hasattr(win, "btn_title_usb_sync") and win.btn_title_usb_sync.isVisible()
+            assert hasattr(win, "btn_sidebar_voice")
+            assert hasattr(win, "btn_sidebar_usb_sync")
+            assert "voice" in win._type_filter_btns
+            first_menu_act = win.btn_title_add.menu().actions()[0]
+            assert "🎙️" in first_menu_act.text()
+
+            # Switch to Chinese, Japanese, Russian, Turkish cleanly
+            for lg in ("zh", "ja", "ru", "tr"):
+                win._set_lang_direct(lg)
+                app.processEvents()
+                assert win.i18n.lang == lg
+
+            # Quick Voice Dialog & USB Sync Dialog open cleanly
+            qdlg = QuickVoiceNoteDialog(svc, win.audio, win.i18n, parent=win)
+            assert qdlg.lbl_icon_preview.text() in VOICE_NOTE_ICONS
+            qdlg.close()
+
+            sdlg = UsbSyncDialog(db, win.i18n, parent=win)
+            sdlg.close()
+
+            win.close()
+        finally:
+            db.dispose()
+    print("[PASS] 17. v1.6.5 Gold: 10 Languages (+zh/ja/ru/tr), Voice-First Random Icons & Prominent USB Sync")
+
+
 if __name__ == "__main__":
     test_domain_and_all_v117_features()
     test_ui_and_calendar_views()
@@ -1641,4 +2213,9 @@ if __name__ == "__main__":
     test_v140_taskbar_favorites_search_copy_comments_and_audio()
     test_bugfix_regressions()
     test_radio_reliability_and_ffmpeg_log_suppression()
-    print("ALL_140_GOLD_TESTS_PASSED")
+    test_suggested_tags_200_six_languages_and_editor_ui()
+    test_compound_two_column_layout_and_keyboard_navigation()
+    test_voice_notes_export_and_import()
+    test_spectral_noise_reduction_and_low_mic_handling()
+    test_v160_gold_languages_voice_first_random_icons_and_sync()
+    print("ALL_160_GOLD_TESTS_PASSED")

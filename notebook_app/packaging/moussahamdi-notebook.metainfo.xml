@@ -12,10 +12,11 @@
   </developer>
   <description>
     <p>
-      MOUSSAHAMDI Notebook 1.5.0 Gold is a standalone offline-first forum-style desktop notebook
-      featuring 13 specialized note types, 6-view calendar, interactive map picker, currency and
-      unit converters, studio-clean voice recording with sequential audio radio, high-performance
-      indexed SQLite engine (WAL), 6 languages with full Arabic RTL support, and 12 WCAG themes.
+      MOUSSAHAMDI Notebook 1.6.5 Gold is a standalone offline-first forum-style desktop notebook
+      featuring 13 specialized note types, voice-first recording with random visual icons for
+      non-readers, prominent offline two-way USB mobile sync, 6-view calendar, interactive map
+      picker, currency and unit converters, high-performance indexed SQLite engine (WAL),
+      10 languages with full Arabic RTL support, and 12 WCAG themes.
     </p>
   </description>
   <launchable type="desktop-id">moussahamdi-notebook.desktop</launchable>
@@ -27,6 +28,11 @@
   <url type="homepage">https://www.moussahamdi.com</url>
   <url type="bugtracker">https://github.com/moussahamdi/moussahamdi-notebook/issues</url>
   <releases>
+    <release version="1.6.5" date="2026-12-17">
+      <description>
+        <p>10 languages (+Chinese, Japanese, Russian, Turkish), voice-first UX with random picture icons, and prominent offline USB mobile sync.</p>
+      </description>
+    </release>
     <release version="1.5.0" date="2026-12-13">
       <description>
         <p>Cleaner workspace with collapsible sections, studio-clean PCM voice recording, and reliable audio radio.</p>

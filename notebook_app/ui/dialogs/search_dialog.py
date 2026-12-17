@@ -26,7 +26,7 @@ from notebook_app.core.theme import build_qss
 from notebook_app.services.note_service import NoteService
 from notebook_app.services.validators import first_n_words
 from notebook_app.ui.components.title_bar import MessengerTitleBar, make_window_shell
-from notebook_app.ui.components.widgets import bidi_text, make_badge, make_empty_state, rounded_pixmap
+from notebook_app.ui.components.widgets import bidi_text, install_form_keyboard_nav, make_badge, make_empty_state, rounded_pixmap
 
 class GoogleImageTile(QFrame):
     """Visual thumbnail tile (2 per row) displaying the image and 5-word user caption directly underneath."""
@@ -258,6 +258,7 @@ class SearchEngineDialog(QDialog):
 
         slay.addLayout(lay, 1)
         root.addWidget(shell)
+        self._kb_nav = install_form_keyboard_nav(self, scroll_area=self.scroll)
         self.run_search()
         self.query_ed.setFocus()
 

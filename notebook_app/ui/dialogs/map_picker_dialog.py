@@ -30,6 +30,7 @@ from notebook_app.core.i18n import I18n
 from notebook_app.core.theme import build_qss
 from notebook_app.services.validators import normalize_rectangle_points, parse_copied_coordinates
 from notebook_app.ui.components.title_bar import MessengerTitleBar, make_window_shell
+from notebook_app.ui.components.widgets import install_form_keyboard_nav
 from notebook_app.ui.components.widgets import bidi_text
 
 TILE_SIZE = 256
@@ -690,6 +691,7 @@ class SatelliteMapPickerDialog(QDialog):
         slay.addLayout(lay, 1)
         root.addWidget(shell)
         self._on_points_changed(self.map_widget.points)
+        install_form_keyboard_nav(self)
 
     def _on_layer_changed(self, idx: int) -> None:
         layer = str(self.layer_combo.itemData(idx) or "satellite")

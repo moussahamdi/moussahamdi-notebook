@@ -24,7 +24,7 @@ from notebook_app.core.i18n import I18n
 from notebook_app.core.theme import build_qss
 from notebook_app.services.note_service import NoteService
 from notebook_app.ui.components.title_bar import MessengerTitleBar, make_window_shell
-from notebook_app.ui.components.widgets import bidi_text
+from notebook_app.ui.components.widgets import bidi_text, install_form_keyboard_nav
 
 
 class _RateFetchBus(QObject):
@@ -100,6 +100,7 @@ class CurrencyRatesDialog(QDialog):
         lay.addWidget(b_close, 0, Qt.AlignRight)
         slay.addLayout(lay, 1); root.addWidget(shell)
         self._reload_table()
+        install_form_keyboard_nav(self)
 
     def _on_ref_changed(self) -> None:
         self.service.set_reference_currency(str(self.ref_cb.currentData() or "USD"))
