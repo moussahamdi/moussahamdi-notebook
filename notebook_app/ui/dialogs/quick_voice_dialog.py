@@ -55,6 +55,7 @@ class QuickVoiceNoteDialog(QDialog):
         self.audio = audio
         self.i18n = i18n
         self.section_id = section_id
+        self._theme = theme
         self.did_change = False
         self._recording_owned = False
         self._signals_disconnected = False
@@ -291,11 +292,13 @@ class QuickVoiceNoteDialog(QDialog):
         aid = int(clip["id"])
 
         icon_btn = QPushButton(icon)
-        icon_btn.setFixedHeight(64)
+        icon_btn.setFixedHeight(68)
         icon_btn.setCursor(Qt.PointingHandCursor)
+        fg = "#F8FAFC" if self._theme == "dark" else "#0F172A"
         icon_btn.setStyleSheet(
-            "QPushButton { font-size: 40px; border: none; background: transparent; }"
-            "QPushButton:hover { background: rgba(16, 185, 129, 0.12); border-radius: 12px; }"
+            f"QPushButton {{ font-size: 42px; color: {fg}; border: 1px solid rgba(16, 185, 129, 0.25); "
+            "background: rgba(16, 185, 129, 0.08); border-radius: 14px; }"
+            "QPushButton:hover { background: rgba(16, 185, 129, 0.18); border-color: rgba(16, 185, 129, 0.55); }"
         )
         icon_btn.setToolTip(self.i18n.t("tip_audio_play"))
         icon_btn.clicked.connect(lambda _=False, c=clip: self._on_play_clip(c))

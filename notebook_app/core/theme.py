@@ -643,6 +643,9 @@ QPushButton#EdgeRailPrimaryBtn {
     background-color: ${accent}; color: ${accent_fg}; border: none; border-radius: 10px;
     padding: 0px; font-size: 18px; font-weight: 800;
 }
+QPushButton#EdgeRailPrimaryBtn QLabel {
+    color: ${accent_fg}; background: transparent; border: none; font-weight: 700;
+}
 QPushButton#EdgeRailPrimaryBtn:hover { background-color: ${accent_hover}; }
 QPushButton#EdgeRailPrimaryBtn::menu-indicator { image: none; width: 0px; }
 QPushButton#EdgeRailBtn {

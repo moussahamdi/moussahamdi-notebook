@@ -1,48 +1,73 @@
-# MOUSSAHAMDI Notebook 1.6.5 Gold
+# MOUSSAHAMDI Notebook 1.6.5 Gold (Free & Open Source)
 
-**تطبيق سطح مكتب مجاني ومستقل لتنظيم المعرفة والملاحظات بأسلوب المنتديات (Python + PySide6 + SQLAlchemy + SQLite)**  
+> **هدية مجانية ومفتوحة المصدر للعالم — بدون إعلانات، بدون اشتراكات، بدون إنترنت (رخصة MIT).**  
+> **A 100% Free & Open-Source Gift to the World — Offline-First, Zero Ads, Zero Subscriptions, Zero Tracking.**
+
+**تطبيق سطح مكتب مجاني ومفتوح المصدر لتنظيم المعرفة والملاحظات بأسلوب المنتديات (Python + PySide6 + SQLAlchemy + SQLite)**  
 **Official Website:** https://www.moussahamdi.com  
-**Releases:** https://github.com/moussahamdi/moussahamdi-notebook/releases
+**Desktop Releases:** https://github.com/moussahamdi/moussahamdi-notebook/releases  
+**Mobile Companion (`1.0.0` — Android, HarmonyOS & iOS):** https://github.com/moussahamdi/moussahamdi-notebook-mobile  
+**License:** MIT License ([LICENSE.txt](LICENSE.txt))
 
 ---
 
 ## نظرة عامة | Overview
 
-**MOUSSAHAMDI Notebook 1.6.5 Gold** هو تطبيق سطح مكتب متعدد المنصات (`Windows`, `Linux`, `macOS`) مبني بهيكلة **Clean Code & OOP** ويدعم **13 نوعًا متخصصًا من الملاحظات** و**6 لغات** (`العربية RTL`، الإنجليزية، الفرنسية، الإسبانية، الألمانية، الإيطالية) و**12 سمة لونية** متوافقة مع WCAG، مع محرك SQLite مفهرس (WAL + 31 فهرسًا) يتعامل بسلاسة مع مئات الآلاف وملايين الملاحظات دون بطء.
+**MOUSSAHAMDI Notebook 1.6.5 Gold** هو تطبيق سطح مكتب متعدد المنصات (`Windows`, `Linux`, `macOS`) مبني بهيكلة **Clean Code & OOP** ويدعم **13 نوعًا متخصصًا من الملاحظات** و**10 لغات كاملة** (`العربية RTL`، الإنجليزية، الفرنسية، الإسبانية، الألمانية، الإيطالية، **الصينية 中文**، **اليابانية 日本語**، **الروسية Русский**، **التركية Türkçe**) و**12 سمة لونية** متوافقة مع WCAG، مع محرك SQLite مفهرس (WAL + 31 فهرسًا) يتعامل بسلاسة مع مئات الآلاف وملايين الملاحظات دون بطء.
 
-### أبرز المزايا
-- **13 نوعًا من الملاحظات:** البسيطة، جهات الاتصال، المواقع والخرائط التفاعلية (نقاط/مسارات/مضلعات وحساب المساحة)، الروابط المرجعية، الاقتباسات والمراجع، الإجراءات والخطوات، المواعيد مع **تقويم بـ 6 طرق عرض**، العدادات، المنتجات وتاريخ الأسعار، المقارنات متعددة العملات، البيئة (طقس/مياه/تربة)، التجارب الحيوية والقوالب، والكروكي الهندسي 2D/3D.
-- **تبويبات جانبية دائمة وأقسام قابلة للطي المتعدد:** شريط تبويبات جانبي بأسلوب المتصفح يُحفظ تلقائيًا ويُستعاد عند إعادة الفتح، وطيّ مستقل لأي قسم أو عدة أقسام مع حفظ الحالة.
-- **الملاحظات الصوتية النقية ومشغّل الراديو المتسلسل:** تسجيل صوتي نقي بتقنية PCM المباشرة مع تنقية تلقائية من الشوشرة، ومشغّل راديو متسلسل من الأحدث إلى الأقدم مع قائمة تشغيل سريعة وشريط تقديم/ترجيع وإيقاف تلقائي عند الكتابة.
-- **أدوات مدمجة:** لوحة الأوامر السريعة (`Ctrl+K`)، قوائم ومجلدات المفضلة المتداخلة، محرك العملات وأسعار الصرف (المرجع USD)، محول الوحدات الشامل، محرك البحث النصي وبحث الصور الفوري، والتصدير المتدفق (`JSON`/`CSV`).
-- **أداء فائق للبيانات الضخمة:** 31 فهرسًا + وضع WAL + ترقيم وتصفية وعدّ داخل SQL (< 0.6 ثانية على 200K–1M ملاحظة). راجع [CHANGES_PERFORMANCE_RTL.md](CHANGES_PERFORMANCE_RTL.md).
-- **دعم كامل للعربية وRTL:** اتجاه تطبيق شامل، عكس الأسهم والتقويم، عزل الأرقام والعملات والوحدات داخل النص العربي.
+### أبرز المزايا | Key Features
+- **🎙️ إبراز الملاحظات الصوتية كأول خيار (مصمّمة أيضًا لغير القارئين والكتّاب):**
+  - زر **«ملاحظة صوتية سريعة»** بارز كأول خيار في الشريط العلوي واللوحة الجانبية وبطاقة البداية؛ تسجيل وحفظ بضغطة واحدة دون الحاجة لأي كتابة.
+  - **أيقونة مرئية عشوائية لكل ملاحظة صوتية** (من **56 رمزًا مرئيًا مألوفًا** مثل `🚜 🌻 🔑 🐑 ☀️ 💧 🍎 🏠`) تساعد العمال وغير القارئين على التعرّف على كل تسجيل صوتي وتشغيله فورًا من الصورة، مع زر نرد (`🎲`) لتبديل الأيقونة.
+  - **تنقية صوتية طيفية تلقائية** (`services/noise_reduction.py`) ومشغّل راديو متسلسل من الأحدث إلى الأقدم مع شريط تقديم/ترجيع وإيقاف تلقائي عند الكتابة.
+- **🌍 10 لغات عالمية كاملة (+200 وسم مقترح لكل لغة):**
+  - العربية (`RTL`)، الإنجليزية، الفرنسية، الإسبانية، الألمانية، الإيطالية، الصينية (`中文`)، اليابانية (`日本語`)، الروسية (`Русский`)، التركية (`Türkçe`).
+- **📡 التبادل والمزامنة اللاسلكية بدون إنترنت + مزامنة USB بضغطة واحدة:**
+  - إرسال ملاحظة أو عدة ملاحظات (صوتية بأيقوناتها العشوائية، نصية، صور، وبيانات متخصصة) أو عمل **مزامنة شاملة ثنائية الاتجاه** عبر شبكة Wi-Fi المحلية أو نقطة اتصال الهاتف (Hotspot) مع تطبيق الموبايل **[MOUSSAHAMDI Notebook Mobile 1.0.0](https://github.com/moussahamdi/moussahamdi-notebook-mobile)** (أندرويد، هارموني، وآيفون/آيباد iOS).
+  - دعم **مزامنة USB المباشرة (ADB)** أو عبر **مجلد مشترك** بتوافق تام لـ 34 جدول SQLite دون تعارض.
+- **📚 13 نوعًا من الملاحظات المتخصصة:** البسيطة، جهات الاتصال، المواقع والخرائط التفاعلية (نقاط/مسارات/مضلعات وحساب المساحة)، الروابط المرجعية، الاقتباسات والمراجع، الإجراءات والخطوات، المواعيد مع **تقويم بـ 6 طرق عرض**، العدادات، المنتجات وتاريخ الأسعار، المقارنات متعددة العملات، البيئة (طقس/مياه/تربة)، التجارب الحيوية والقوالب، والكروكي الهندسي 2D/3D.
+- **🗂️ تبويبات جانبية دائمة وأقسام قابلة للطي المتعدد:** شريط تبويبات جانبي يُحفظ تلقائيًا ويُستعاد عند إعادة الفتح، وطيّ مستقل لأي قسم أو عدة أقسام.
+- **🛠️ أدوات مدمجة ودليل استخدام كامل:** لوحة الأوامر السريعة (`Ctrl+K`)، قوائم ومجلدات المفضلة المتداخلة، محرك العملات وأسعار الصرف، محول الوحدات الشامل، محرك البحث النصي وبحث الصور الفوري، التصدير المتدفق (`JSON`/`CSV`)، ونافذة **حول البرنامج ودليل الاستخدام** المدمجة ([USER_GUIDE.md](USER_GUIDE.md)).
+- **⚡ أداء فائق للبيانات الضخمة:** 31 فهرسًا + وضع WAL + ترقيم وتصفية وعدّ داخل SQL (< 0.6 ثانية على 200K–1M ملاحظة). راجع [CHANGES_PERFORMANCE_RTL.md](CHANGES_PERFORMANCE_RTL.md).
 
 ---
 
-## لقطات من البرنامج | Screenshots
+## لقطات من الإصدار 1.6.5 Gold | Screenshots
 
-### شاشة الترحيب | Splash Screen
+### شاشة الترحيب | Splash Screen (1.6.5 Gold)
 <p align="center">
   <img src="docs/screenshots/01_splash_screen.jpg" alt="MOUSSAHAMDI Notebook 1.6.5 Gold — Splash Screen" width="760" />
 </p>
 
-### الواجهة الرئيسية وطيّ الأقسام المتعدد والتبويبات الجانبية | Home, Collapsible Sections & Persistent Tabs
+### الواجهة الرئيسية، شريط الصوتيات والمزامنة البارز، وطيّ الأقسام | Home, Voice-First Banner & Collapsible Sections
 <p align="center">
-  <img src="docs/screenshots/02_home_collapsible_sections.png" alt="Home view with collapsible sections, vertical tabs, and bottom breadcrumb" width="900" />
+  <img src="docs/screenshots/02_home_collapsible_sections.png" alt="MOUSSAHAMDI Notebook 1.6.5 Gold Home View with Voice-First Banner and Collapsible Sections" width="900" />
 </p>
 
-### شريط العنوان وقائمة المفضلة والتبويبات المفتوحة | Branded Title Bar, Favorites & Vertical Tabs
+### الملاحظات الصوتية كأول خيار والأيقونات المرئية العشوائية | Voice-First Quick Recorder & Random Picture Icons
+| نافذة التسجيل الصوتي السريع (بضغطة واحدة + 56 أيقونة عشوائية) | عرض القسم وتصفية الصوتيات مع الأيقونات وزر الإرسال اللاسلكي |
+| :---: | :---: |
+| <img src="docs/screenshots/09_quick_voice_dialog.png" alt="Quick Voice Note Dialog with Random Visual Icons" width="440" /> | <img src="docs/screenshots/08_voice_first_random_icons.png" alt="Voice Notes Section View with Random Icons and Wireless Send" width="440" /> |
+
+### التبادل اللاسلكي والمزامنة الثنائية مع الموبايل (Wi-Fi / Hotspot / USB) | Wireless Exchange & USB Sync
 <p align="center">
-  <img src="docs/screenshots/03_titlebar_favorites_tabs.png" alt="Branded emerald & gold title bar with favorites dropdown and open tabs" width="620" />
+  <img src="docs/screenshots/10_wireless_and_usb_sync.png" alt="Offline Wireless Note Exchange and USB Bidirectional Sync Dialog" width="800" />
 </p>
 
-### محرك البحث السريع (عرض فوري ضمن 200,000+ ملاحظة) | Instant Search Engine (200K+ Notes)
+### حول البرنامج ودليل الاستخدام (MIT Open Source — www.moussahamdi.com) | About & User Guide
+<p align="center">
+  <img src="docs/screenshots/11_about_and_user_guide.png" alt="About Dialog, Program Info and User Guide" width="720" />
+</p>
+
+### شريط العنوان وقائمة المفضلة ومحرك البحث والتقويم | Title Bar, 200K Search & 6-View Calendar
+<p align="center">
+  <img src="docs/screenshots/03_titlebar_favorites_tabs.png" alt="Branded emerald & gold title bar with Quick Voice, Sync, Radio, Search and Favorites" width="860" />
+</p>
+
 <p align="center">
   <img src="docs/screenshots/04_search_engine_200k.png" alt="Fast SQL text and image search across 200,000 notes" width="760" />
 </p>
 
-### التقويم والمواعيد (6 طرق عرض: شهر، أسبوعين، يوم، أسبوع، سنة، ساعات) | 6-View Calendar
 | العرض الشهري (Month View) | عرض الأسبوعين (Two-Week View) |
 | :---: | :---: |
 | <img src="docs/screenshots/05_calendar_month_view.png" alt="Calendar Month View" width="440" /> | <img src="docs/screenshots/06_calendar_twoweek_view.png" alt="Calendar Two-Week View" width="440" /> |
@@ -59,6 +84,7 @@
 - **Windows (x64):** معالج التثبيت (`.exe`) والنسخة المحمولة (`.zip`)
 - **Linux:** حزمة `.AppImage` الشاملة، `.deb` (Ubuntu/Debian/Mint)، `.rpm` (Fedora/openSUSE)، و`.tar.gz` المحمولة
 - **macOS:** حزم `.dmg` لمعالجات Apple Silicon (`arm64`) وIntel (`x86_64`)
+- **Mobile (`1.0.0`):** تطبيق أندرويد/هارموني (`.apk`) وآيفون/آيباد iOS (`.ipa`) من [مستودع الموبايل الرسمي](https://github.com/moussahamdi/moussahamdi-notebook-mobile/releases)
 - **التحقق الأمني:** ملف `SHA256SUMS.txt` مرفق مع كل إصدار في [صفحة الإصدارات](https://github.com/moussahamdi/moussahamdi-notebook/releases).
 
 ---
@@ -69,46 +95,53 @@ moussahamdi-notebook/
 ├── main.py                              # نقطة الدخول المختصرة (CLI Entry Point)
 ├── pyproject.toml                       # تعريف الحزمة (v1.6.5)
 ├── requirements.txt                     # المتطلبات الأساسية
-├── LICENSE.txt                          # رخصة الإصدار المجاني الذهبي
+├── LICENSE.txt                          # رخصة MIT مفتوحة المصدر
+├── USER_GUIDE.md                        # دليل الاستخدام ومعلومات البرنامج
 ├── CHANGELOG.md                         # سجل التغييرات الكامل
 ├── CHANGES_PERFORMANCE_RTL.md           # تفاصيل تحسينات الأداء وRTL
 ├── .github/workflows/release.yml        # خط البناء والنشر الآلي لـ Windows/Linux/macOS
 ├── notebook_app/
-│   ├── __init__.py                      # ثوابت الإصدار والهوية
+│   ├── __init__.py                      # ثوابت الإصدار والهوية (1.6.5 Gold)
 │   ├── run.py                           # تهيئة التطبيق ودورة حياة الجلسة (Session)
-│   ├── assets/                          # أيقونات التطبيق (icon.png, icon.ico, icon.svg)
+│   ├── assets/                          # أيقونات التطبيق والغلاف والشعار
 │   ├── core/                            # البنية التحتية الأساسية
 │   │   ├── config.py                    # مسارات البيانات والأصول
 │   │   ├── database.py                  # مدير قاعدة البيانات والفهارس الـ 31 والهجرات
-│   │   ├── i18n.py                      # محرك الترجمة للغات الست
+│   │   ├── i18n.py                      # محرك الترجمة الأساسي (6 لغات)
+│   │   ├── i18n_extra_langs.py          # اللغات الأربع الإضافية (الصينية، اليابانية، الروسية، التركية)
+│   │   ├── suggested_tags.py            # 200 وسم مقترح لكل لغة من اللغات العشر
+│   │   ├── voice_icons.py               # 56 أيقونة مرئية عشوائية للملاحظات الصوتية
 │   │   └── theme.py                     # نظام التصميم (12 سمة لونية + QSS)
 │   ├── models/                          # طبقة نماذج البيانات (ORM Models)
 │   │   ├── base.py                      # DeclarativeBase + UTC helper
-│   │   ├── core_models.py               # الأقسام، الملاحظات، التعليقات، الصور
+│   │   ├── core_models.py               # الأقسام، الملاحظات، التعليقات، الصور، الصوتيات
 │   │   ├── compound_models.py           # جهات الاتصال، المواقع، الروابط، الاقتباسات، الخطوات، المواعيد
 │   │   └── specialized_models.py        # العملات، العدادات، المنتجات، المقارنات، البيئة، الحيوية، الهندسة
 │   ├── services/                        # طبقة منطق الأعمال (SRP Services)
 │   │   ├── audio_service.py             # تسجيل PCM النقي، تنقية الصوت، ومشغّل الراديو المتسلسل
-│   │   ├── currency_service.py          # محرك أسعار الصرف والعملة المرجعية (USD افتراضيًا)
-│   │   ├── unit_service.py              # محرك تحويل الوحدات (الزمن، الكتلة، الحجم، المساحة، الطول، الحرارة)
-│   │   ├── weather_service.py           # جلب الطقس (Open-Meteo) وتقييم جودة مياه الري
+│   │   ├── noise_reduction.py           # إزالة الضوضاء الطيفية للتسجيلات الصوتية
+│   │   ├── usb_sync_service.py          # المزامنة الثنائية عبر USB (ADB) والمجلدات المشتركة
+│   │   ├── wireless_share_service.py    # التبادل والمزامنة اللاسلكية بدون إنترنت (Wi-Fi/Hotspot)
+│   │   ├── currency_service.py          # محرك أسعار الصرف والعملة المرجعية
+│   │   ├── unit_service.py              # محرك تحويل الوحدات الشامل
+│   │   ├── weather_service.py           # جلب الطقس وتقييم جودة مياه الري
 │   │   ├── validators.py                # قواعد التحقق وحسابات المساحة والحجم والإحصاءات
 │   │   └── note_service.py              # الخدمة الرئيسية المنسّقة للعمليات والبحث والتصدير
 │   ├── ui/                              # طبقة الواجهة الرسومية
-│   │   ├── components/                  # مكونات قابلة لإعادة الاستخدام (شريط العنوان، لوحة الرسم، شاشة الترحيب)
-│   │   ├── dialogs/                     # النوافذ الحوارية (المحرر، التقويم، البحث، الخرائط، العملات، الوحدات، الإحصائيات، لوحة الأوامر)
+│   │   ├── components/                  # شريط العنوان، لوحة الرسم، شاشة الترحيب، البطاقات
+│   │   ├── dialogs/                     # المحرر، الصوت السريع، المزامنة اللاسلكية وUSB، حول البرنامج والدليل، التقويم، البحث...
 │   │   └── views/                       # النافذة الرئيسية وعرض المنتديات والملاحظات
 │   ├── packaging/                       # ملفات التغليف وبناء المثبتات (PyInstaller, Inno Setup, DEB/RPM/AppImage, DMG)
-│   ├── website/                         # صفحة الهبوط المبسطة
-│   └── scripts/                         # سكربتات التوليد واختبار الحمل
-│       ├── seed_demo_5000.py            # توليد 20 تصنيفًا، 180 منتدى، 5000 ملاحظة
-│       ├── seed_stress_200k.py          # توليد 200 ألف ملاحظة لاختبار الإجهاد
-│       └── benchmark_10m.py             # اختبار حمل 10 مليون ملاحظة وقياس أداء SQL
+│   ├── website/                         # صفحات الهبوط والتعريف
+│   └── scripts/                         # سكربتات التوليد واختبار الحمل وفحص الميكروفون
 ├── docs/
 │   └── screenshots/                     # لقطات شاشة الإصدار 1.6.5 Gold
 └── tests/
-    ├── test_notebook_app.py             # الاختبارات الآلية الشاملة (12 مجموعة اختبار)
-    └── test_performance_and_rtl.py      # اختبارات الأداء والفهارس وRTL (14 اختبارًا)
+    ├── test_notebook_app.py             # الاختبارات الآلية الشاملة (17 مجموعة اختبار)
+    ├── test_performance_and_rtl.py      # اختبارات الأداء والفهارس وRTL (14 اختبارًا)
+    ├── test_usb_sync.py                 # اختبارات المزامنة الثنائية عبر USB
+    ├── test_wireless_share.py           # اختبارات التبادل والمزامنة اللاسلكية
+    └── test_voice_noise_reduction.py    # اختبارات تنقية الصوت وإزالة الضوضاء
 ```
 
 ---
@@ -127,47 +160,16 @@ python main.py --demo
 # خيارات اللغة والسمة ومسار قاعدة البيانات
 python main.py --lang ar --theme dark --scheme emerald --db "/path/to/notebook.db"
 
-# توليد قاعدة بيانات ضخمة (20 تصنيفًا، 180 منتدى، 5000 ملاحظة) وفتحها
-python -m notebook_app.scripts.seed_demo_5000 --reset --launch
-
 # تشغيل الاختبارات الآلية
 python tests/test_notebook_app.py
-# أو عبر pytest لتشغيل كامل المجموعتين
 pytest -q
-```
-
-### اختبار الحمل على البيانات الضخمة
-```bash
-python notebook_app/scripts/benchmark_10m.py --notes 1000000 --reset
-```
-
----
-
-## البناء والتغليف المحلي | Building Installers Locally
-
-### Windows (`.exe` Setup + Portable `.zip`)
-```powershell
-pip install -r requirements.txt pyinstaller
-.\notebook_app\packaging\build_windows.ps1
-```
-
-### Linux (`.AppImage`, `.deb`, `.rpm`, `.tar.gz`)
-```bash
-pip install -r requirements.txt pyinstaller
-chmod +x notebook_app/packaging/build_linux.sh notebook_app/packaging/install_linux.sh
-./notebook_app/packaging/build_linux.sh
-```
-
-### macOS (`.app` + `.dmg`)
-```bash
-pip install -r requirements.txt pyinstaller
-chmod +x notebook_app/packaging/build_macos.sh
-./notebook_app/packaging/build_macos.sh
 ```
 
 ---
 
 ## التوثيق والترخيص
+- دليل الاستخدام الكامل: [USER_GUIDE.md](USER_GUIDE.md)
 - سجل التغييرات الكامل: [CHANGELOG.md](CHANGELOG.md)
 - تفاصيل إصلاحات الأداء والـ RTL: [CHANGES_PERFORMANCE_RTL.md](CHANGES_PERFORMANCE_RTL.md)
-- الترخيص: [LICENSE.txt](LICENSE.txt)
+- الترخيص: [LICENSE.txt](LICENSE.txt) (MIT License — مجاني ومفتوح المصدر بالكامل)
+- الموقع الشخصي الرسمي للمطوّر **موسى حمدي**: <https://www.moussahamdi.com>

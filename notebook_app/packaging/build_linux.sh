@@ -68,7 +68,8 @@ Homepage: https://www.moussahamdi.com
 Description: MOUSSAHAMDI Notebook 1.6.5 Gold — Smart Forum-Style Desktop Notebook
  Standalone offline-first forum-style notebook with 13 specialized note types,
  6-view calendar, interactive map picker, currency & unit converters,
- high-performance indexed SQLite engine, 6 languages (RTL/LTR) and 12 WCAG themes.
+ high-performance indexed SQLite engine, 10 languages (RTL/LTR), voice-first random icons,
+ offline wireless & USB sync, and 12 WCAG themes.
 EOF
     DEB_OUT="${RELEASE_DIR}/MOUSSAHAMDI-Notebook-${VERSION}-Gold-Linux-${DEB_ARCH}.deb"
     dpkg-deb --build --root-owner-group "${DEB_ROOT}" "${DEB_OUT}"
@@ -84,8 +85,8 @@ if command -v rpmbuild >/dev/null 2>&1; then
 Name:           moussahamdi-notebook
 Version:        ${VERSION}
 Release:        1%{?dist}
-Summary:        MOUSSAHAMDI Notebook 1.6.5 Gold — Smart Forum-Style Desktop Notebook
-License:        LicenseRef-Freeware
+Summary:        MOUSSAHAMDI Notebook 1.6.5 Gold — Free & Open-Source Forum-Style Desktop Notebook
+License:        MIT
 Vendor:         Moussa Hamdi
 Packager:       Moussa Hamdi <https://www.moussahamdi.com>
 URL:            https://www.moussahamdi.com
@@ -93,8 +94,9 @@ AutoReqProv:    no
 %define debug_package %{nil}
 
 %description
-MOUSSAHAMDI Notebook 1.6.5 Gold — Smart forum-style desktop notebook with 13 specialized
-note types, 6 languages (RTL/LTR), and 12 WCAG themes from www.moussahamdi.com.
+MOUSSAHAMDI Notebook 1.6.5 Gold — Free & Open-Source (MIT) forum-style desktop notebook with
+13 specialized note types, 10 languages (RTL/LTR), voice-first random icons, offline wireless
+& USB mobile sync, and 12 WCAG themes from www.moussahamdi.com.
 
 %install
 mkdir -p %{buildroot}/opt/moussahamdi-notebook %{buildroot}/usr/bin %{buildroot}/usr/share/applications %{buildroot}/usr/share/metainfo %{buildroot}/usr/share/icons/hicolor/512x512/apps %{buildroot}/usr/share/icons/hicolor/scalable/apps
