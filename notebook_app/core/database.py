@@ -15,6 +15,7 @@ from notebook_app.models import (  # noqa: F401 — ensure all tables are regist
     AppointmentProfile,
     AppSetting,
     AudioAttachment,
+    AudioMarker,
     Base,
     BioProfile,
     BioTemplate,
@@ -47,6 +48,9 @@ from notebook_app.models import (  # noqa: F401 — ensure all tables are regist
     ProductPrice,
     ProductProfile,
     ProductSpec,
+    ReelDailyLike,
+    ReelDailyView,
+    VideoReel,
 )
 
 
@@ -92,6 +96,10 @@ _INDEX_DDL: tuple[tuple[str, str], ...] = (
     ("audio_attachments", "CREATE INDEX IF NOT EXISTS ix_audio_note ON audio_attachments (note_id, created_at DESC, id DESC)"),
     ("audio_attachments", "CREATE INDEX IF NOT EXISTS ix_audio_comment ON audio_attachments (comment_id, created_at DESC, id DESC)"),
     ("audio_attachments", "CREATE INDEX IF NOT EXISTS ix_audio_created ON audio_attachments (created_at DESC, id DESC)"),
+    ("video_reels", "CREATE INDEX IF NOT EXISTS ix_reels_created ON video_reels (created_at DESC, id DESC)"),
+    ("reel_daily_likes", "CREATE INDEX IF NOT EXISTS ix_reel_likes_reel_date ON reel_daily_likes (reel_id, like_date)"),
+    ("reel_daily_views", "CREATE INDEX IF NOT EXISTS ix_reel_views_reel_date ON reel_daily_views (reel_id, view_date)"),
+    ("audio_markers", "CREATE INDEX IF NOT EXISTS ix_audio_markers_audio ON audio_markers (audio_id, position_ms ASC, id ASC)"),
 )
 
 
@@ -116,10 +124,12 @@ class DatabaseManager:
         self.covers_dir = self.data_dir / "covers"
         self.map_tiles_dir = self.data_dir / "map_tiles"
         self.audio_dir = self.data_dir / "audio"
+        self.videos_dir = self.data_dir / "videos"
         self.images_dir.mkdir(parents=True, exist_ok=True)
         self.covers_dir.mkdir(parents=True, exist_ok=True)
         self.map_tiles_dir.mkdir(parents=True, exist_ok=True)
         self.audio_dir.mkdir(parents=True, exist_ok=True)
+        self.videos_dir.mkdir(parents=True, exist_ok=True)
 
         self.engine = create_engine(
             URL.create("sqlite", database=str(self.db_path)),
@@ -193,6 +203,10 @@ class DatabaseManager:
         _ensure_column("note_images", "objects", "VARCHAR(300) DEFAULT ''")
         _ensure_column("note_images", "actions", "VARCHAR(300) DEFAULT ''")
         _ensure_column("note_images", "object_properties", "VARCHAR(300) DEFAULT ''")
+        _ensure_column("note_images", "media_kind", "VARCHAR(32) DEFAULT 'photo'")
+        _ensure_column("note_images", "category", "VARCHAR(120) DEFAULT ''")
+        _ensure_column("note_images", "properties_json", "TEXT DEFAULT '[]'")
+        _ensure_column("note_images", "contact_ids_json", "TEXT DEFAULT '[]'")
         _ensure_column("forum_sections", "is_mandatory", "BOOLEAN DEFAULT 0")
         _ensure_column("forum_sections", "accepts_notes", "BOOLEAN DEFAULT 1")
         _ensure_column("forum_sections", "icon", "VARCHAR(16) DEFAULT '📁'")

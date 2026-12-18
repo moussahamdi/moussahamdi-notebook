@@ -1,18 +1,18 @@
 """Native translations for Chinese (zh), Japanese (ja), Russian (ru), Turkish (tr),
-plus v1.6.5 Gold UI keys (Prominent USB Sync, Voice-First & Random Voice Icons) across all 10 languages.
+plus v1.8.5 Gold UI keys (Prominent USB Sync, Voice-First & Random Voice Icons) across all 10 languages.
 """
 
 from __future__ import annotations
 
 _ZH_TRANSLATIONS: dict[str, str] = {
     "app_title": "MOUSSAHAMDI 笔记本",
-    "app_badge": "1.6.5 Gold",
+    "app_badge": "1.8.5 Gold",
     "win_close": "关闭",
     "win_min": "最小化",
     "win_max": "最大化",
     "win_ontop": "窗口置顶",
     "about_title": "关于",
-    "about_free_badge": "免费黄金版 — v1.6.5 Gold",
+    "about_free_badge": "免费黄金版 — v1.8.5 Gold",
     "about_desc": "论坛式智能桌面笔记本，支持 13 种专业笔记类型、语音优先记录、随机语音图标、6 视图日历与离线双向 USB 同步。",
     "about_data_lbl": "本地 SQLite 数据库路径：",
     "about_open_data": "打开数据文件夹",
@@ -439,13 +439,13 @@ _ZH_TRANSLATIONS: dict[str, str] = {
 
 _JA_TRANSLATIONS: dict[str, str] = {
     "app_title": "MOUSSAHAMDI ノートブック",
-    "app_badge": "1.6.5 Gold",
+    "app_badge": "1.8.5 Gold",
     "win_close": "閉じる",
     "win_min": "最小化",
     "win_max": "最大化",
     "win_ontop": "常に手前に表示",
     "about_title": "アプリについて",
-    "about_free_badge": "無料ゴールド版 — v1.6.5 Gold",
+    "about_free_badge": "無料ゴールド版 — v1.8.5 Gold",
     "about_desc": "13種類の専門ノート、音声メモ優先機能、ランダムアイコン、6表示カレンダー、オフライン双方向USB同期を備えたフォーラム型スマートノートブック。",
     "about_data_lbl": "ローカル SQLite データベースパス：",
     "about_open_data": "データフォルダを開く",
@@ -872,13 +872,13 @@ _JA_TRANSLATIONS: dict[str, str] = {
 
 _RU_TRANSLATIONS: dict[str, str] = {
     "app_title": "MOUSSAHAMDI Блокнот",
-    "app_badge": "1.6.5 Gold",
+    "app_badge": "1.8.5 Gold",
     "win_close": "Закрыть",
     "win_min": "Свернуть",
     "win_max": "Развернуть",
     "win_ontop": "Поверх всех окон",
     "about_title": "О программе",
-    "about_free_badge": "Бесплатная Gold-версия — v1.6.5 Gold",
+    "about_free_badge": "Бесплатная Gold-версия — v1.8.5 Gold",
     "about_desc": "Умный настольный блокнот в стиле форума с 13 типами заметок, голосовыми заметками со случайными иконками, календарём в 6 режимах и офлайн USB-синхронизацией.",
     "about_data_lbl": "Путь к локальной базе SQLite:",
     "about_open_data": "Открыть папку данных",
@@ -1305,13 +1305,13 @@ _RU_TRANSLATIONS: dict[str, str] = {
 
 _TR_TRANSLATIONS: dict[str, str] = {
     "app_title": "MOUSSAHAMDI Not Defteri",
-    "app_badge": "1.6.5 Gold",
+    "app_badge": "1.8.5 Gold",
     "win_close": "Kapat",
     "win_min": "Küçült",
     "win_max": "Büyüt",
     "win_ontop": "Her Zaman Üstte",
     "about_title": "Hakkında",
-    "about_free_badge": "Ücretsiz Gold Sürüm — v1.6.5 Gold",
+    "about_free_badge": "Ücretsiz Gold Sürüm — v1.8.5 Gold",
     "about_desc": "13 özel not türü, sesli not öncelikli arayüz, rastgele görsel simgeler, 6 görünümlü takvim ve çevrimdışı çift yönlü USB senkronizasyon destekli akıllı masaüstü not defteri.",
     "about_data_lbl": "Yerel SQLite Veritabanı Yolu:",
     "about_open_data": "Veri Klasörünü Aç",
@@ -1743,7 +1743,7 @@ EXTRA_LANG_TRANSLATIONS: dict[str, dict[str, str]] = {
     "tr": _TR_TRANSLATIONS,
 }
 
-# v1.6.5 Gold keys across all 10 languages: Prominent USB Sync & Voice-First / Random Icons
+# v1.8.5 Gold keys across all 10 languages: Prominent USB Sync & Voice-First / Random Icons
 V160_KEYS: dict[str, dict[str, str]] = {
     "btn_usb_sync": {
         "ar": "🔄 مزامنة الموبايل USB",

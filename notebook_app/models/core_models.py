@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from notebook_app.models.base import Base, utc_now
@@ -68,6 +68,10 @@ class NoteImage(Base):
     objects: Mapped[str] = mapped_column(String(300), default="")
     actions: Mapped[str] = mapped_column(String(300), default="")
     object_properties: Mapped[str] = mapped_column(String(300), default="")
+    media_kind: Mapped[str] = mapped_column(String(32), default="photo", server_default="photo")  # photo | document | handwritten
+    category: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    properties_json: Mapped[str] = mapped_column(Text, default="[]", server_default="[]")
+    contact_ids_json: Mapped[str] = mapped_column(Text, default="[]", server_default="[]")
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
@@ -119,3 +123,62 @@ class AudioAttachment(Base):
     icon: Mapped[str] = mapped_column(String(16), default="")
     duration_ms: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class VideoReel(Base):
+    """8-second video note reel with visual properties, linked contacts, daily likes & views."""
+
+    __tablename__ = "video_reels"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    note_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("notes.id", ondelete="SET NULL"), nullable=True)
+    filename: Mapped[str] = mapped_column(String(260), nullable=False)
+    caption: Mapped[str] = mapped_column(Text, default="")
+    category: Mapped[str] = mapped_column(String(120), default="general")
+    duration_ms: Mapped[int] = mapped_column(Integer, default=8000)
+    people: Mapped[str] = mapped_column(String(400), default="")
+    objects: Mapped[str] = mapped_column(String(400), default="")
+    actions: Mapped[str] = mapped_column(String(400), default="")
+    object_properties: Mapped[str] = mapped_column(Text, default="")
+    properties_json: Mapped[str] = mapped_column(Text, default="[]")
+    contact_ids_json: Mapped[str] = mapped_column(Text, default="[]")
+    total_likes: Mapped[int] = mapped_column(Integer, default=0)
+    total_views: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
+
+
+class ReelDailyLike(Base):
+    """Tracks at most 1 like per reel per calendar day (cumulative across days)."""
+
+    __tablename__ = "reel_daily_likes"
+    __table_args__ = (UniqueConstraint("reel_id", "like_date", name="uq_reel_daily_like"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    reel_id: Mapped[int] = mapped_column(Integer, ForeignKey("video_reels.id", ondelete="CASCADE"), nullable=False)
+    like_date: Mapped[str] = mapped_column(String(16), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class ReelDailyView(Base):
+    """Tracks counted views per reel per calendar day (capped at 5 views/day)."""
+
+    __tablename__ = "reel_daily_views"
+
+    reel_id: Mapped[int] = mapped_column(Integer, ForeignKey("video_reels.id", ondelete="CASCADE"), primary_key=True)
+    view_date: Mapped[str] = mapped_column(String(16), primary_key=True)
+    view_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
+
+
+class AudioMarker(Base):
+    """Timestamped marker and comment on a specific second of a voice note."""
+
+    __tablename__ = "audio_markers"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    audio_id: Mapped[int] = mapped_column(Integer, ForeignKey("audio_attachments.id", ondelete="CASCADE"), nullable=False)
+    position_ms: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    comment: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)

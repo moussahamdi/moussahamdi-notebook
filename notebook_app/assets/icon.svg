@@ -1,240 +1,264 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <defs>
-    <!-- Emerald squircle gradient matching the brand artwork -->
-    <linearGradient id="bgGrad" x1="12%" y1="4%" x2="88%" y2="96%">
-      <stop offset="0%" stop-color="#0F7B5C"/>
-      <stop offset="52%" stop-color="#075B43"/>
-      <stop offset="100%" stop-color="#023A2B"/>
+    <!-- Pure Crisp White squircle background -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#FFFFFF"/>
     </linearGradient>
 
-    <!-- Soft ambient glow behind canopy -->
+    <!-- Very soft luminous rainbow aura on white -->
     <radialGradient id="canopyGlow" cx="50%" cy="38%" r="44%">
-      <stop offset="0%" stop-color="#5CE1B5" stop-opacity="0.28"/>
-      <stop offset="58%" stop-color="#1E9672" stop-opacity="0.08"/>
-      <stop offset="100%" stop-color="#023A2B" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#FFFDE7" stop-opacity="0.55"/>
+      <stop offset="58%" stop-color="#E3F2FD" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
     </radialGradient>
 
-    <!-- Golden aura behind crown leaf -->
     <radialGradient id="goldAura" cx="50%" cy="22%" r="16%">
-      <stop offset="0%" stop-color="#FFE082" stop-opacity="0.52"/>
-      <stop offset="60%" stop-color="#F2BA49" stop-opacity="0.14"/>
-      <stop offset="100%" stop-color="#F2BA49" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#FFF59D" stop-opacity="0.45"/>
+      <stop offset="60%" stop-color="#C8E6C9" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
     </radialGradient>
 
-    <!-- Outer squircle bezel gradient -->
-    <linearGradient id="rimGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#76D5B4" stop-opacity="0.55"/>
-      <stop offset="50%" stop-color="#D7E6C5" stop-opacity="0.18"/>
-      <stop offset="100%" stop-color="#E7C97B" stop-opacity="0.55"/>
+    <!-- Outer squircle bezel: 7 Spectrum Colors -->
+    <linearGradient id="rimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E53935"/>
+      <stop offset="17%" stop-color="#FB8C00"/>
+      <stop offset="33%" stop-color="#FBC02D"/>
+      <stop offset="50%" stop-color="#43A047"/>
+      <stop offset="67%" stop-color="#039BE5"/>
+      <stop offset="84%" stop-color="#3949AB"/>
+      <stop offset="100%" stop-color="#8E24AA"/>
     </linearGradient>
 
-    <!-- Luminous crown gold leaf -->
-    <linearGradient id="goldLeaf" x1="25%" y1="5%" x2="78%" y2="95%">
-      <stop offset="0%" stop-color="#FFE68E"/>
-      <stop offset="48%" stop-color="#F2B83C"/>
-      <stop offset="100%" stop-color="#D4881E"/>
+    <!-- 7 Spectrum Colors Leaf Gradients -->
+    <linearGradient id="specRed" x1="15%" y1="8%" x2="85%" y2="92%">
+      <stop offset="0%" stop-color="#FF5252" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#C62828" stop-opacity="0.92"/>
+    </linearGradient>
+    <linearGradient id="specOrange" x1="15%" y1="8%" x2="85%" y2="92%">
+      <stop offset="0%" stop-color="#FFB74D" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#EF6C00" stop-opacity="0.92"/>
+    </linearGradient>
+    <linearGradient id="specYellow" x1="15%" y1="8%" x2="85%" y2="92%">
+      <stop offset="0%" stop-color="#FFF176" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#F9A825" stop-opacity="0.95"/>
+    </linearGradient>
+    <linearGradient id="specGreen" x1="25%" y1="5%" x2="78%" y2="95%">
+      <stop offset="0%" stop-color="#66BB6A" stop-opacity="0.98"/>
+      <stop offset="55%" stop-color="#43A047" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#2E7D32" stop-opacity="0.96"/>
+    </linearGradient>
+    <linearGradient id="specBlue" x1="15%" y1="8%" x2="85%" y2="92%">
+      <stop offset="0%" stop-color="#4FC3F7" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#0288D1" stop-opacity="0.94"/>
+    </linearGradient>
+    <linearGradient id="specIndigo" x1="15%" y1="8%" x2="85%" y2="92%">
+      <stop offset="0%" stop-color="#7986CB" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#283593" stop-opacity="0.94"/>
+    </linearGradient>
+    <linearGradient id="specViolet" x1="15%" y1="8%" x2="85%" y2="92%">
+      <stop offset="0%" stop-color="#CE93D8" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#7B1FA2" stop-opacity="0.94"/>
     </linearGradient>
 
-    <!-- Translucent ivory-cream leaf -->
-    <linearGradient id="ivoryLeaf" x1="15%" y1="8%" x2="85%" y2="92%">
-      <stop offset="0%" stop-color="#FFFDF5" stop-opacity="0.88"/>
-      <stop offset="100%" stop-color="#CDE4D8" stop-opacity="0.46"/>
+    <!-- Crown prism leaf gradient (harmonized 7-spectrum focal crown) -->
+    <linearGradient id="crownPrism" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#FDD835"/>
+      <stop offset="48%" stop-color="#43A047"/>
+      <stop offset="100%" stop-color="#039BE5"/>
     </linearGradient>
 
-    <!-- Translucent emerald-mint leaf -->
-    <linearGradient id="mintLeaf" x1="12%" y1="10%" x2="88%" y2="92%">
-      <stop offset="0%" stop-color="#86E3C6" stop-opacity="0.72"/>
-      <stop offset="100%" stop-color="#279A7A" stop-opacity="0.42"/>
+    <!-- Spectrum branches & roots stroke (userSpaceOnUse so left=Red, center=Green, right=Violet!) -->
+    <linearGradient id="branchGrad" gradientUnits="userSpaceOnUse" x1="108" y1="0" x2="916" y2="0">
+      <stop offset="0%" stop-color="#E53935"/>
+      <stop offset="17%" stop-color="#FB8C00"/>
+      <stop offset="33%" stop-color="#F9A825"/>
+      <stop offset="50%" stop-color="#2E7D32"/>
+      <stop offset="67%" stop-color="#0288D1"/>
+      <stop offset="84%" stop-color="#3949AB"/>
+      <stop offset="100%" stop-color="#8E24AA"/>
     </linearGradient>
 
-    <!-- Warm golden-ivory branch & root stroke -->
-    <linearGradient id="branchGrad" x1="50%" y1="0%" x2="50%" y2="100%">
-      <stop offset="0%" stop-color="#FFF5D6"/>
-      <stop offset="55%" stop-color="#E8D7A5"/>
-      <stop offset="100%" stop-color="#F6DC97"/>
+    <!-- 5 Spectrum Sticky Notes palettes -->
+    <linearGradient id="noteRed" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFEBEE"/>
+      <stop offset="100%" stop-color="#FFCDD2"/>
     </linearGradient>
-
-    <!-- Sticky notes palettes -->
-    <linearGradient id="noteMint" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#D6EEE5"/>
-      <stop offset="100%" stop-color="#C5E6DA"/>
+    <linearGradient id="noteOrange" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFF3E0"/>
+      <stop offset="100%" stop-color="#FFE0B2"/>
     </linearGradient>
-    <linearGradient id="noteGold" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#F8DB8F"/>
-      <stop offset="100%" stop-color="#F2CA6C"/>
+    <linearGradient id="noteGreen" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F1F8E9"/>
+      <stop offset="100%" stop-color="#DCEDC8"/>
     </linearGradient>
-    <linearGradient id="noteIvory" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#FFFDF5"/>
-      <stop offset="100%" stop-color="#F6EED9"/>
+    <linearGradient id="noteBlue" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E1F5FE"/>
+      <stop offset="100%" stop-color="#B3E5FC"/>
+    </linearGradient>
+    <linearGradient id="noteViolet" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F3E5F5"/>
+      <stop offset="100%" stop-color="#E1BEE7"/>
     </linearGradient>
   </defs>
 
-  <!-- Rounded squircle base -->
+  <!-- Rounded squircle base (Pure White Background + 7-Spectrum Border) -->
   <rect x="24" y="24" width="976" height="976" rx="224" ry="224" fill="url(#bgGrad)"/>
-  <rect x="34" y="34" width="956" height="956" rx="214" ry="214" fill="none" stroke="url(#rimGrad)" stroke-width="5"/>
-  <rect x="48" y="48" width="928" height="928" rx="200" ry="200" fill="none" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="2"/>
+  <rect x="34" y="34" width="956" height="956" rx="214" ry="214" fill="none" stroke="url(#rimGrad)" stroke-width="10"/>
+  <rect x="48" y="48" width="928" height="928" rx="200" ry="200" fill="none" stroke="url(#rimGrad)" stroke-opacity="0.18" stroke-width="2.5"/>
 
   <!-- Ambient glows -->
   <circle cx="512" cy="400" r="390" fill="url(#canopyGlow)"/>
   <circle cx="512" cy="218" r="160" fill="url(#goldAura)"/>
 
-  <!-- Concentric geometric rings & circuit traces -->
-  <circle cx="512" cy="442" r="384" fill="none" stroke="#C8E4C7" stroke-opacity="0.22" stroke-width="2"/>
-  <circle cx="512" cy="442" r="356" fill="none" stroke="#E8D8A6" stroke-opacity="0.24" stroke-width="2" stroke-dasharray="4 10"/>
-  <circle cx="512" cy="396" r="196" fill="#4FD4AA" fill-opacity="0.09" stroke="#C4E8D9" stroke-opacity="0.34" stroke-width="2.5"/>
+  <!-- Concentric geometric rings & circuit traces (exact coordinates preserved) -->
+  <circle cx="512" cy="442" r="384" fill="none" stroke="url(#rimGrad)" stroke-opacity="0.28" stroke-width="2.5"/>
+  <circle cx="512" cy="442" r="356" fill="none" stroke="url(#rimGrad)" stroke-opacity="0.32" stroke-width="2.2" stroke-dasharray="4 10"/>
+  <circle cx="512" cy="396" r="196" fill="url(#rimGrad)" fill-opacity="0.06" stroke="url(#rimGrad)" stroke-opacity="0.35" stroke-width="2.5"/>
 
-  <g fill="none" stroke="#E9D496" stroke-opacity="0.48" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+  <g fill="none" stroke="url(#branchGrad)" stroke-opacity="0.58" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
     <path d="M 108 646 H 272 V 596 H 332 L 368 560"/>
     <path d="M 916 232 H 790 L 748 274"/>
     <path d="M 702 586 V 624 H 866"/>
     <path d="M 294 232 H 386"/>
     <path d="M 638 232 H 730"/>
   </g>
-  <g fill="#F8E19C">
-    <circle cx="294" cy="232" r="5"/>
-    <circle cx="730" cy="232" r="5"/>
-    <circle cx="866" cy="232" r="6"/>
-    <circle cx="122" cy="596" r="5.5"/>
-    <circle cx="892" cy="596" r="5.5"/>
-    <circle cx="795" cy="624" r="4"/>
+  <g>
+    <circle cx="294" cy="232" r="5.5" fill="#FB8C00"/>
+    <circle cx="730" cy="232" r="5.5" fill="#039BE5"/>
+    <circle cx="866" cy="232" r="6" fill="#8E24AA"/>
+    <circle cx="122" cy="596" r="5.5" fill="#E53935"/>
+    <circle cx="892" cy="596" r="5.5" fill="#8E24AA"/>
+    <circle cx="795" cy="624" r="4.5" fill="#3949AB"/>
   </g>
 
-  <!-- Translucent leaves — outer & inner canopy -->
-  <g stroke="#E9D69A" stroke-width="2.4" stroke-linejoin="round">
-    <!-- Left canopy leaves -->
-    <path d="M 426 286 C 350 286 334 236 322 186 C 386 184 434 218 426 286 Z" fill="url(#ivoryLeaf)"/>
-    <path d="M 308 352 C 232 362 204 316 186 270 C 254 258 308 286 308 352 Z" fill="url(#mintLeaf)"/>
-    <path d="M 442 406 C 378 398 368 354 366 314 C 420 322 454 358 442 406 Z" fill="url(#ivoryLeaf)"/>
-    <path d="M 400 470 C 324 478 296 432 290 382 C 358 378 408 412 400 470 Z" fill="url(#ivoryLeaf)"/>
-    <path d="M 218 468 C 154 510 116 496 76 468 C 122 426 174 422 218 468 Z" fill="url(#mintLeaf)"/>
-    <path d="M 284 446 C 228 450 202 420 190 384 C 242 378 282 400 284 446 Z" fill="url(#ivoryLeaf)"/>
-    <path d="M 312 536 C 270 578 236 584 212 572 C 222 534 266 516 312 536 Z" fill="url(#mintLeaf)"/>
+  <!-- Canopy leaves (exact drawn paths preserved — recolored across 7 Spectrum Colors) -->
+  <g stroke="#FFFFFF" stroke-width="2.6" stroke-linejoin="round">
+    <!-- Left canopy leaves: Red -> Orange -> Yellow -->
+    <path d="M 426 286 C 350 286 334 236 322 186 C 386 184 434 218 426 286 Z" fill="url(#specYellow)"/>
+    <path d="M 308 352 C 232 362 204 316 186 270 C 254 258 308 286 308 352 Z" fill="url(#specOrange)"/>
+    <path d="M 442 406 C 378 398 368 354 366 314 C 420 322 454 358 442 406 Z" fill="url(#specGreen)"/>
+    <path d="M 400 470 C 324 478 296 432 290 382 C 358 378 408 412 400 470 Z" fill="url(#specYellow)"/>
+    <path d="M 218 468 C 154 510 116 496 76 468 C 122 426 174 422 218 468 Z" fill="url(#specRed)"/>
+    <path d="M 284 446 C 228 450 202 420 190 384 C 242 378 282 400 284 446 Z" fill="url(#specOrange)"/>
+    <path d="M 312 536 C 270 578 236 584 212 572 C 222 534 266 516 312 536 Z" fill="url(#specRed)"/>
 
-    <!-- Right canopy leaves -->
-    <path d="M 598 286 C 674 286 690 236 702 186 C 638 184 590 218 598 286 Z" fill="url(#ivoryLeaf)"/>
-    <path d="M 716 352 C 792 362 820 316 838 270 C 770 258 716 286 716 352 Z" fill="url(#mintLeaf)"/>
-    <path d="M 582 406 C 646 398 656 354 658 314 C 604 322 570 358 582 406 Z" fill="url(#ivoryLeaf)"/>
-    <path d="M 624 470 C 700 478 728 432 734 382 C 666 378 616 412 624 470 Z" fill="url(#ivoryLeaf)"/>
-    <path d="M 806 468 C 870 510 908 496 948 468 C 902 426 850 422 806 468 Z" fill="url(#mintLeaf)"/>
-    <path d="M 740 446 C 796 450 822 420 834 384 C 782 378 742 400 740 446 Z" fill="url(#ivoryLeaf)"/>
-    <path d="M 712 536 C 754 578 788 584 812 572 C 802 534 758 516 712 536 Z" fill="url(#mintLeaf)"/>
+    <!-- Right canopy leaves: Blue -> Indigo -> Violet -->
+    <path d="M 598 286 C 674 286 690 236 702 186 C 638 184 590 218 598 286 Z" fill="url(#specBlue)"/>
+    <path d="M 716 352 C 792 362 820 316 838 270 C 770 258 716 286 716 352 Z" fill="url(#specIndigo)"/>
+    <path d="M 582 406 C 646 398 656 354 658 314 C 604 322 570 358 582 406 Z" fill="url(#specBlue)"/>
+    <path d="M 624 470 C 700 478 728 432 734 382 C 666 378 616 412 624 470 Z" fill="url(#specIndigo)"/>
+    <path d="M 806 468 C 870 510 908 496 948 468 C 902 426 850 422 806 468 Z" fill="url(#specViolet)"/>
+    <path d="M 740 446 C 796 450 822 420 834 384 C 782 378 742 400 740 446 Z" fill="url(#specIndigo)"/>
+    <path d="M 712 536 C 754 578 788 584 812 572 C 802 534 758 516 712 536 Z" fill="url(#specViolet)"/>
 
-    <!-- Accent small golden buds -->
-    <path d="M 578 208 C 574 176 588 158 606 150 C 612 178 602 198 578 208 Z" fill="url(#goldLeaf)" fill-opacity="0.72"/>
-    <path d="M 446 208 C 450 176 436 158 418 150 C 412 178 422 198 446 208 Z" fill="url(#mintLeaf)" fill-opacity="0.85"/>
-    <path d="M 206 544 C 186 558 172 562 162 554 C 170 536 188 532 206 544 Z" fill="url(#goldLeaf)"/>
-    <path d="M 818 544 C 838 558 852 562 862 554 C 854 536 836 532 818 544 Z" fill="url(#goldLeaf)"/>
+    <!-- Accent small buds -->
+    <path d="M 578 208 C 574 176 588 158 606 150 C 612 178 602 198 578 208 Z" fill="url(#specBlue)"/>
+    <path d="M 446 208 C 450 176 436 158 418 150 C 412 178 422 198 446 208 Z" fill="url(#specYellow)"/>
+    <path d="M 206 544 C 186 558 172 562 162 554 C 170 536 188 532 206 544 Z" fill="url(#specRed)"/>
+    <path d="M 818 544 C 838 558 852 562 862 554 C 854 536 836 532 818 544 Z" fill="url(#specViolet)"/>
   </g>
 
-  <!-- Central glowing golden crown leaf -->
+  <!-- Central crown leaf (exact path preserved — vibrant Green-Spectrum center) -->
   <g>
     <path d="M 512 122 C 574 176 584 256 512 318 C 440 256 450 176 512 122 Z"
-          fill="url(#goldLeaf)" stroke="#FFF2B8" stroke-width="3"/>
+          fill="url(#crownPrism)" stroke="#FFFFFF" stroke-width="3"/>
     <path d="M 512 152 V 314 M 512 204 L 484 182 M 512 246 L 478 220 M 512 204 L 540 182 M 512 246 L 546 220"
-          fill="none" stroke="#FFF6CE" stroke-opacity="0.82" stroke-width="2.6" stroke-linecap="round"/>
+          fill="none" stroke="#FFFFFF" stroke-opacity="0.9" stroke-width="2.8" stroke-linecap="round"/>
   </g>
 
-  <!-- Organic luminous trunk, branches & roots flowing continuously into the 5 sticky notes -->
+  <!-- Organic trunk, branches & roots flowing into the 5 sticky notes (exact paths preserved) -->
   <g fill="none" stroke="url(#branchGrad)" stroke-linecap="round" stroke-linejoin="round">
-    <!-- Center strand: crown leaf -> center ivory note -->
-    <path d="M 512 318 V 742" stroke-width="4.6"/>
-
-    <!-- Inner-left strand: upper-left canopy -> mid-left gold note -->
-    <path d="M 426 286 C 468 416 496 516 496 608 C 496 680 422 686 420 792" stroke-width="4.2"/>
-    <!-- Inner-right strand: upper-right canopy -> mid-right mint note -->
-    <path d="M 598 286 C 556 416 528 516 528 608 C 528 680 602 686 604 792" stroke-width="4.2"/>
-
-    <!-- Outer-left strand: wide-left canopy -> far-left mint note -->
-    <path d="M 136 468 C 414 484 480 524 480 604 C 480 666 346 654 338 730" stroke-width="4.2"/>
-    <!-- Outer-right strand: wide-right canopy -> far-right gold note -->
-    <path d="M 888 468 C 610 484 544 524 544 604 C 544 666 678 654 686 730" stroke-width="4.2"/>
-
-    <!-- Secondary canopy twigs -->
-    <path d="M 476 584 C 436 516 336 436 244 316" stroke-width="3.2"/>
-    <path d="M 548 584 C 588 516 688 436 780 316" stroke-width="3.2"/>
-    <path d="M 470 554 C 420 512 360 512 268 554" stroke-width="2.8"/>
-    <path d="M 554 554 C 604 512 664 512 756 554" stroke-width="2.8"/>
+    <path d="M 512 318 V 742" stroke-width="5.2"/>
+    <path d="M 426 286 C 468 416 496 516 496 608 C 496 680 422 686 420 792" stroke-width="4.6"/>
+    <path d="M 598 286 C 556 416 528 516 528 608 C 528 680 602 686 604 792" stroke-width="4.6"/>
+    <path d="M 136 468 C 414 484 480 524 480 604 C 480 666 346 654 338 730" stroke-width="4.6"/>
+    <path d="M 888 468 C 610 484 544 524 544 604 C 544 666 678 654 686 730" stroke-width="4.6"/>
+    <path d="M 476 584 C 436 516 336 436 244 316" stroke-width="3.6"/>
+    <path d="M 548 584 C 588 516 688 436 780 316" stroke-width="3.6"/>
+    <path d="M 470 554 C 420 512 360 512 268 554" stroke-width="3.2"/>
+    <path d="M 554 554 C 604 512 664 512 756 554" stroke-width="3.2"/>
   </g>
 
-  <!-- Glowing branch nodes -->
-  <g fill="#FFF9E0">
-    <circle cx="382" cy="232" r="5.5"/>
-    <circle cx="642" cy="232" r="5.5"/>
-    <circle cx="250" cy="312" r="5"/>
-    <circle cx="774" cy="312" r="5"/>
-    <circle cx="136" cy="468" r="5.5"/>
-    <circle cx="888" cy="468" r="5.5"/>
-    <circle cx="394" cy="688" r="4.5"/>
-    <circle cx="630" cy="688" r="4.5"/>
+  <!-- Glowing branch nodes (exact coordinates preserved) -->
+  <g stroke="#FFFFFF" stroke-width="1.8">
+    <circle cx="382" cy="232" r="6" fill="#F9A825"/>
+    <circle cx="642" cy="232" r="6" fill="#039BE5"/>
+    <circle cx="250" cy="312" r="5.5" fill="#FB8C00"/>
+    <circle cx="774" cy="312" r="5.5" fill="#3949AB"/>
+    <circle cx="136" cy="468" r="6" fill="#E53935"/>
+    <circle cx="888" cy="468" r="6" fill="#8E24AA"/>
+    <circle cx="394" cy="688" r="5" fill="#FB8C00"/>
+    <circle cx="630" cy="688" r="5" fill="#039BE5"/>
   </g>
 
-  <!-- 5 Sticky notes at the roots (back row then foreground row) -->
-  <!-- 1. Far-left pale mint note -->
+  <!-- 5 Sticky notes at the roots (exact coordinates preserved — 7-spectrum colors) -->
+  <!-- 1. Far-left Red note -->
   <g>
-    <rect x="278" y="720" width="122" height="122" rx="4" fill="url(#noteMint)"/>
-    <rect x="278" y="720" width="122" height="26" rx="4" fill="#AFDBCB"/>
-    <g stroke="#8BBDAE" stroke-width="4.5" stroke-linecap="round">
+    <rect x="278" y="720" width="122" height="122" rx="4" fill="url(#noteRed)" stroke="#EF9A9A" stroke-width="1.5"/>
+    <rect x="278" y="720" width="122" height="26" rx="4" fill="#E53935"/>
+    <g stroke="#E57373" stroke-width="4.5" stroke-linecap="round">
       <line x1="296" y1="766" x2="380" y2="766"/>
       <line x1="296" y1="782" x2="372" y2="782"/>
       <line x1="296" y1="798" x2="366" y2="798"/>
       <line x1="296" y1="814" x2="348" y2="814"/>
     </g>
-    <circle cx="338" cy="732" r="6" fill="#FFF7D6" stroke="#D9B25F" stroke-width="2"/>
+    <circle cx="338" cy="732" r="6" fill="#FFFFFF" stroke="#C62828" stroke-width="2"/>
   </g>
 
-  <!-- 5. Far-right warm gold note -->
+  <!-- 5. Far-right Violet note -->
   <g>
-    <path d="M 624 720 H 746 V 818 L 722 842 H 624 Z" fill="url(#noteGold)"/>
-    <rect x="624" y="720" width="122" height="26" fill="#EBBF59"/>
-    <path d="M 722 842 L 722 818 L 746 818 Z" fill="#D29E37"/>
-    <g stroke="#CCA048" stroke-width="4.5" stroke-linecap="round">
+    <path d="M 624 720 H 746 V 818 L 722 842 H 624 Z" fill="url(#noteViolet)" stroke="#CE93D8" stroke-width="1.5"/>
+    <rect x="624" y="720" width="122" height="26" fill="#8E24AA"/>
+    <path d="M 722 842 L 722 818 L 746 818 Z" fill="#AB47BC"/>
+    <g stroke="#BA68C8" stroke-width="4.5" stroke-linecap="round">
       <line x1="642" y1="766" x2="726" y2="766"/>
       <line x1="642" y1="782" x2="718" y2="782"/>
       <line x1="642" y1="798" x2="712" y2="798"/>
       <line x1="642" y1="814" x2="692" y2="814"/>
     </g>
-    <circle cx="686" cy="732" r="6" fill="#FFF7D6" stroke="#C99636" stroke-width="2"/>
+    <circle cx="686" cy="732" r="6" fill="#FFFFFF" stroke="#6A1B9A" stroke-width="2"/>
   </g>
 
-  <!-- 2. Mid-left warm gold note -->
+  <!-- 2. Mid-left Orange note -->
   <g>
-    <path d="M 360 778 H 482 V 876 L 458 900 H 360 Z" fill="url(#noteGold)"/>
-    <rect x="360" y="778" width="122" height="26" fill="#EBBF59"/>
-    <path d="M 458 900 L 458 876 L 482 876 Z" fill="#D29E37"/>
-    <g stroke="#CCA048" stroke-width="4.5" stroke-linecap="round">
+    <path d="M 360 778 H 482 V 876 L 458 900 H 360 Z" fill="url(#noteOrange)" stroke="#FFCC80" stroke-width="1.5"/>
+    <rect x="360" y="778" width="122" height="26" fill="#FB8C00"/>
+    <path d="M 458 900 L 458 876 L 482 876 Z" fill="#F57C00"/>
+    <g stroke="#FFB74D" stroke-width="4.5" stroke-linecap="round">
       <line x1="378" y1="824" x2="462" y2="824"/>
       <line x1="378" y1="840" x2="454" y2="840"/>
       <line x1="378" y1="856" x2="448" y2="856"/>
       <line x1="378" y1="872" x2="428" y2="872"/>
     </g>
-    <circle cx="420" cy="792" r="6" fill="#FFF7D6" stroke="#C99636" stroke-width="2"/>
+    <circle cx="420" cy="792" r="6" fill="#FFFFFF" stroke="#E65100" stroke-width="2"/>
   </g>
 
-  <!-- 4. Mid-right pale mint note -->
+  <!-- 4. Mid-right Blue/Indigo note -->
   <g>
-    <path d="M 542 778 H 664 V 876 L 640 900 H 542 Z" fill="url(#noteMint)"/>
-    <rect x="542" y="778" width="122" height="26" fill="#AFDBCB"/>
-    <path d="M 640 900 L 640 876 L 664 876 Z" fill="#8BBDAE"/>
-    <g stroke="#8BBDAE" stroke-width="4.5" stroke-linecap="round">
+    <path d="M 542 778 H 664 V 876 L 640 900 H 542 Z" fill="url(#noteBlue)" stroke="#81D4FA" stroke-width="1.5"/>
+    <rect x="542" y="778" width="122" height="26" fill="#039BE5"/>
+    <path d="M 640 900 L 640 876 L 664 876 Z" fill="#0288D1"/>
+    <g stroke="#4FC3F7" stroke-width="4.5" stroke-linecap="round">
       <line x1="560" y1="824" x2="644" y2="824"/>
       <line x1="560" y1="840" x2="636" y2="840"/>
       <line x1="560" y1="856" x2="630" y2="856"/>
       <line x1="560" y1="872" x2="610" y2="872"/>
     </g>
-    <circle cx="604" cy="792" r="6" fill="#FFF7D6" stroke="#8BBDAE" stroke-width="2"/>
+    <circle cx="604" cy="792" r="6" fill="#FFFFFF" stroke="#01579B" stroke-width="2"/>
   </g>
 
-  <!-- 3. Center ivory hero note -->
+  <!-- 3. Center Green/Yellow hero note -->
   <g>
-    <path d="M 451 732 H 573 V 830 L 549 854 H 451 Z" fill="url(#noteIvory)"/>
-    <rect x="451" y="732" width="122" height="26" fill="#EFE4C4"/>
-    <path d="M 549 854 L 549 830 L 573 830 Z" fill="#D7C79E"/>
-    <g stroke="#D1BD94" stroke-width="4.5" stroke-linecap="round">
+    <path d="M 451 732 H 573 V 830 L 549 854 H 451 Z" fill="url(#noteGreen)" stroke="#AED581" stroke-width="1.5"/>
+    <rect x="451" y="732" width="122" height="26" fill="#43A047"/>
+    <path d="M 549 854 L 549 830 L 573 830 Z" fill="#2E7D32"/>
+    <g stroke="#81C784" stroke-width="4.5" stroke-linecap="round">
       <line x1="469" y1="778" x2="553" y2="778"/>
       <line x1="469" y1="794" x2="545" y2="794"/>
       <line x1="469" y1="810" x2="539" y2="810"/>
       <line x1="469" y1="826" x2="518" y2="826"/>
     </g>
-    <circle cx="512" cy="744" r="6.5" fill="#FFFDF5" stroke="#D4AD56" stroke-width="2.2"/>
+    <circle cx="512" cy="744" r="6.5" fill="#FFFFFF" stroke="#2E7D32" stroke-width="2.2"/>
   </g>
 </svg>

@@ -19,13 +19,13 @@ LANG_LABELS: dict[str, str] = {
 
 _EN_BASE: dict[str, str] = {
     "app_title": "MOUSSAHAMDI Notebook",
-    "app_badge": "1.6.5 Gold",
+    "app_badge": "1.8.5 Gold",
     "win_close": "Close",
     "win_min": "Minimize",
     "win_max": "Maximize",
     "win_ontop": "Always on Top",
     "about_title": "About",
-    "about_free_badge": "Free Gold Edition — v1.6.5 Gold",
+    "about_free_badge": "Free Gold Edition — v1.8.5 Gold",
     "about_desc": "Forum-style smart notebook supporting Simple Notes, 5 Compound Note Types (Contacts, Satellite Map Locations, Web Bookmarks, Reference Citations, Timed Procedures), and a 6-View Calendar & Appointments system.",
     "about_data_lbl": "Local SQLite Database Path:",
     "about_open_data": "Open Data Folder",
@@ -256,13 +256,13 @@ _EN_BASE: dict[str, str] = {
 _AR_TRANSLATIONS: dict[str, str] = {
     **_EN_BASE,
     "app_title": "MOUSSAHAMDI Notebook",
-    "app_badge": "1.6.5 Gold",
+    "app_badge": "1.8.5 Gold",
     "win_close": "إغلاق",
     "win_min": "تصغير",
     "win_max": "تكبير",
     "win_ontop": "تثبيت بالأعلى",
     "about_title": "حول البرنامج",
-    "about_free_badge": "الإصدار المجاني الذهبي — 1.6.5 Gold",
+    "about_free_badge": "الإصدار المجاني الذهبي — 1.8.5 Gold",
     "about_desc": "مفكرة ذكية بواجهة منتديات متكاملة تدعم الملاحظات البسيطة والملاحظات المركبة الخمسة ونظام المواعيد والتقويم الشامل (بالسنة، الشهر، الأسبوعين، الأسبوع، اليوم، والساعات).",
     "about_data_lbl": "مسار قاعدة البيانات المحلية (SQLite):",
     "about_open_data": "فتح مجلد البيانات",
@@ -496,7 +496,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
     "fr": {
         **_EN_BASE,
         "about_title": "À propos",
-        "about_free_badge": "Édition Gold Gratuite — 1.6.5 Gold",
+        "about_free_badge": "Édition Gold Gratuite — 1.8.5 Gold",
         "about_desc": "Carnet style forum avec notes simples, 5 types de notes composées et calendrier complet (Année, Mois, 2 Semaines, Semaine, Jour et Heures).",
         "btn_close": "Fermer",
         "btn_save": "Enregistrer",
@@ -525,7 +525,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
     "es": {
         **_EN_BASE,
         "about_title": "Acerca de",
-        "about_free_badge": "Edición Gold Gratuita — 1.6.5 Gold",
+        "about_free_badge": "Edición Gold Gratuita — 1.8.5 Gold",
         "about_desc": "Libreta estilo foro con notas simples, 5 tipos de notas compuestas y calendario completo (Año, Mes, 2 Semanas, Semana, Día y Horas).",
         "btn_close": "Cerrar",
         "btn_save": "Guardar",
@@ -554,7 +554,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
     "de": {
         **_EN_BASE,
         "about_title": "Über",
-        "about_free_badge": "Kostenlose Gold-Edition — 1.6.5 Gold",
+        "about_free_badge": "Kostenlose Gold-Edition — 1.8.5 Gold",
         "about_desc": "Notizbuch im Forum-Stil mit einfachen & 5 zusammengesetzten Notizen sowie Kalender (Jahr, Monat, 2 Wochen, Woche, Tag und Stunden).",
         "btn_close": "Schließen",
         "btn_save": "Speichern",
@@ -583,7 +583,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
     "it": {
         **_EN_BASE,
         "about_title": "Informazioni",
-        "about_free_badge": "Edizione Gold Gratuita — 1.6.5 Gold",
+        "about_free_badge": "Edizione Gold Gratuita — 1.8.5 Gold",
         "about_desc": "Blocco note stile forum con note semplici, 5 tipi di note composte e calendario completo (Anno, Mese, 2 Settimane, Settimana, Giorno e Ore).",
         "btn_close": "Chiudi",
         "btn_save": "Salva",
@@ -1442,7 +1442,7 @@ for _key, _by_lang in _V140_KEYS.items():
     for _lg, _txt in _by_lang.items():
         TRANSLATIONS[_lg][_key] = _txt
 
-# Merge the 4 additional languages (zh, ja, ru, tr) and v1.6.5 Gold keys across all 10 languages
+# Merge the 4 additional languages (zh, ja, ru, tr) and v1.8.5 Gold keys across all 10 languages
 from notebook_app.core.i18n_extra_langs import EXTRA_LANG_TRANSLATIONS as _EXTRA_LANGS, V160_KEYS as _V160_KEYS
 
 for _lg, _overrides in _EXTRA_LANGS.items():
@@ -1501,6 +1501,84 @@ def icon_tooltip(lang: str, icon: str, extra: str = "") -> str:
     if extra and base and extra != base:
         return f"{ic} {base} — {extra}"
     return f"{ic} {base}".strip() if base else extra
+
+
+_HUB_TRANSLATIONS_185: dict[str, dict[str, str]] = {
+    "ar": {
+        "hub_notes": "الملاحظات المكتوبة",
+        "hub_photos": "الصور",
+        "hub_videos": "الفيديوهات",
+        "hub_radio": "الراديو",
+        "tip_radio_add_marker": "وضع علامة صوتية وتعليق عند هذه الثانية",
+    },
+    "en": {
+        "hub_notes": "Written Notes",
+        "hub_photos": "Photos",
+        "hub_videos": "Videos",
+        "hub_radio": "Radio",
+        "tip_radio_add_marker": "Add timestamp marker & comment at this second",
+    },
+    "fr": {
+        "hub_notes": "Notes écrites",
+        "hub_photos": "Photos",
+        "hub_videos": "Vidéos",
+        "hub_radio": "Radio",
+        "tip_radio_add_marker": "Ajouter un repère commenté à cette seconde",
+    },
+    "es": {
+        "hub_notes": "Notas escritas",
+        "hub_photos": "Fotos",
+        "hub_videos": "Videos",
+        "hub_radio": "Radio",
+        "tip_radio_add_marker": "Añadir marcador comentado en este segundo",
+    },
+    "de": {
+        "hub_notes": "Notizen",
+        "hub_photos": "Fotos",
+        "hub_videos": "Videos",
+        "hub_radio": "Radio",
+        "tip_radio_add_marker": "Zeitmarke mit Kommentar bei dieser Sekunde setzen",
+    },
+    "it": {
+        "hub_notes": "Note scritte",
+        "hub_photos": "Foto",
+        "hub_videos": "Video",
+        "hub_radio": "Radio",
+        "tip_radio_add_marker": "Aggiungi marcatore commentato a questo secondo",
+    },
+    "zh": {
+        "hub_notes": "文字笔记",
+        "hub_photos": "相册与文档",
+        "hub_videos": "短视频",
+        "hub_radio": "电台",
+        "tip_radio_add_marker": "在当前秒数添加语音标记与备注",
+    },
+    "ja": {
+        "hub_notes": "テキストノート",
+        "hub_photos": "写真・書類",
+        "hub_videos": "動画リール",
+        "hub_radio": "ラジオ",
+        "tip_radio_add_marker": "この秒数にマーカーとコメントを追加",
+    },
+    "ru": {
+        "hub_notes": "Заметки",
+        "hub_photos": "Фото",
+        "hub_videos": "Видео",
+        "hub_radio": "Радио",
+        "tip_radio_add_marker": "Добавить метку с комментарием на этой секунде",
+    },
+    "tr": {
+        "hub_notes": "Yazılı Notlar",
+        "hub_photos": "Fotoğraflar",
+        "hub_videos": "Videolar",
+        "hub_radio": "Radyo",
+        "tip_radio_add_marker": "Bu saniyeye yorumlu zaman işareti ekle",
+    },
+}
+for _hl, _hmap in _HUB_TRANSLATIONS_185.items():
+    if _hl in TRANSLATIONS:
+        TRANSLATIONS[_hl].update(_hmap)
+_EN_BASE.update(_HUB_TRANSLATIONS_185["en"])
 
 
 class I18n:

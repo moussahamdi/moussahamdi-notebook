@@ -1,4 +1,4 @@
-name: Build & Release MOUSSAHAMDI Notebook 1.6.5 Gold
+name: Build & Release MOUSSAHAMDI Notebook 1.8.5 Gold
 
 on:
   push:
@@ -123,18 +123,18 @@ jobs:
           sha256sum * > SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
-          name: MOUSSAHAMDI Notebook 1.6.5 Gold
+          name: MOUSSAHAMDI Notebook 1.8.5 Gold
           body: |
-            ## MOUSSAHAMDI Notebook 1.6.5 Gold — Free & Open Source (MIT License)
+            ## MOUSSAHAMDI Notebook 1.8.5 Gold — Free & Open Source (MIT License)
             > **هدية مجانية ومفتوحة المصدر للعالم — بدون إعلانات، بدون اشتراكات، بدون إنترنت.**
             Official Website: https://www.moussahamdi.com
 
-            ### What's New in 1.6.5 Gold
-            - **🎙️ Voice-First Accessibility & 56 Random Visual Icons**: Prominent Quick Voice Note flow directly in the title bar, sidebar, and home banner. Every voice note automatically receives a bold random everyday picture icon (such as 🚜 🌻 🔑 🐑 ☀️ 💧) so workers who cannot read or write can recognize and replay recordings at a glance.
-            - **🌍 10 Languages Built-In (RTL/LTR)**: Arabic, English, French, Spanish, German, Italian, **Chinese (中文)**, **Japanese (日本語)**, **Russian (Русский)**, and **Turkish (Türkçe)** with 200 localized suggested tags per language.
-            - **📡 Offline Wireless Exchange & Two-Way Sync + 1-Click USB Sync**: Exchange selected notes or sync bidirectionally over local Wi-Fi / phone Hotspot or USB cable with **MOUSSAHAMDI Notebook Mobile 1.0.0** (Android, HarmonyOS & iOS).
-            - **ℹ️ Built-In About, Program Info & Complete User Guide**: Dedicated About & User Guide dialog with full documentation and official link to https://www.moussahamdi.com.
-            - **📚 13 Specialized Note Types, Massive-Scale SQLite (WAL + 31 indexes) & 12 WCAG Themes**.
+            ### What's New in 1.8.5 Gold
+            - **🌈 New Visual Identity & 4 Eye-Comfort Themes Only**: Exact original emblem recolored in the 7 spectrum colors on pure white (`#FFFFFF`), paired with 4 eye-comfort themes (`white`, warm `red`, antique aged-paper `brown`, and `black`) with instant swatch switching.
+            - **🗂️ 4-Hub Desktop Workflow & Compact UI**: Primary hub order tailored for desktop productivity — **Written Notes → Photos & Student Document Scanner → Videos (8s Reels) → Radio**, prominent Add buttons, compact icons-only tabs sidebar (`56px`), and Quick Voice Note removed cleanly from the top bar.
+            - **🎬 8-Second Video Reels, Photo Album & Radio Markers**: Full SQLite parity with **MOUSSAHAMDI Notebook Mobile 1.2.0** — 8s video note reels (max 1 like/day cumulative, max 5 counted views/day), offline document/handwritten scanner, visual properties & linked memory contacts, and second-by-second timestamp markers in Radio.
+            - **🌍 10 Languages Built-In (RTL/LTR) & Offline USB/Wi-Fi Sync**: Arabic, English, French, Spanish, German, Italian, Chinese, Japanese, Russian, and Turkish, plus 1-click USB & local Wi-Fi two-way sync with **Mobile 1.2.0** (Android / Huawei AppGallery / HarmonyOS / iOS).
+            - **📚 13 Specialized Note Types & Massive-Scale SQLite (WAL + 31 indexes)**.
 
             ### Verified Official Downloads
             - **Windows (x64)**: Setup Wizard (`.exe`) & Portable Archive (`.zip`)

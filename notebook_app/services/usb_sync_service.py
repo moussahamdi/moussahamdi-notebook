@@ -37,7 +37,7 @@ from notebook_app.core.config import get_data_dir
 
 SYNC_PROTOCOL_VERSION = 1
 DEFAULT_USB_SYNC_PORT = 18765
-MEDIA_FOLDERS: tuple[str, ...] = ("images", "covers", "audio", "map_tiles")
+MEDIA_FOLDERS: tuple[str, ...] = ("images", "covers", "audio", "videos", "map_tiles")
 
 # Root/entity tables tracked independently via sync_uuid & tombstones.
 UUID_TABLES: tuple[str, ...] = (
@@ -48,6 +48,8 @@ UUID_TABLES: tuple[str, ...] = (
     "audio_attachments",
     "favorite_lists",
     "bio_templates",
+    "video_reels",
+    "audio_markers",
 )
 
 

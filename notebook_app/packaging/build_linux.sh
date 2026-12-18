@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Universal Linux Release Builder — MOUSSAHAMDI Notebook 1.6.5 Gold (www.moussahamdi.com)
+# Universal Linux Release Builder — MOUSSAHAMDI Notebook 1.8.5 Gold (www.moussahamdi.com)
 set -euo pipefail
 
 PKG_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -8,7 +8,7 @@ DIST_DIR="${APP_DIR}/dist"
 BUILD_DIR="${APP_DIR}/build"
 RELEASE_DIR="${APP_DIR}/release"
 PYTHON_BIN="${PYTHON_BIN:-python3}"
-VERSION="1.6.5"
+VERSION="1.8.5"
 ARCH="$(uname -m)"
 DEB_ARCH="amd64"
 [ "${ARCH}" = "aarch64" ] && DEB_ARCH="arm64"
@@ -65,11 +65,11 @@ Priority: optional
 Architecture: ${DEB_ARCH}
 Maintainer: Moussa Hamdi <https://www.moussahamdi.com>
 Homepage: https://www.moussahamdi.com
-Description: MOUSSAHAMDI Notebook 1.6.5 Gold — Smart Forum-Style Desktop Notebook
+Description: MOUSSAHAMDI Notebook 1.8.5 Gold — Smart Forum-Style Desktop Notebook
  Standalone offline-first forum-style notebook with 13 specialized note types,
  6-view calendar, interactive map picker, currency & unit converters,
  high-performance indexed SQLite engine, 10 languages (RTL/LTR), voice-first random icons,
- offline wireless & USB sync, and 12 WCAG themes.
+ offline wireless & USB sync, and 4 eye-comfort themes.
 EOF
     DEB_OUT="${RELEASE_DIR}/MOUSSAHAMDI-Notebook-${VERSION}-Gold-Linux-${DEB_ARCH}.deb"
     dpkg-deb --build --root-owner-group "${DEB_ROOT}" "${DEB_OUT}"
@@ -85,7 +85,7 @@ if command -v rpmbuild >/dev/null 2>&1; then
 Name:           moussahamdi-notebook
 Version:        ${VERSION}
 Release:        1%{?dist}
-Summary:        MOUSSAHAMDI Notebook 1.6.5 Gold — Free & Open-Source Forum-Style Desktop Notebook
+Summary:        MOUSSAHAMDI Notebook 1.8.5 Gold — Free & Open-Source Forum-Style Desktop Notebook
 License:        MIT
 Vendor:         Moussa Hamdi
 Packager:       Moussa Hamdi <https://www.moussahamdi.com>
@@ -94,9 +94,9 @@ AutoReqProv:    no
 %define debug_package %{nil}
 
 %description
-MOUSSAHAMDI Notebook 1.6.5 Gold — Free & Open-Source (MIT) forum-style desktop notebook with
+MOUSSAHAMDI Notebook 1.8.5 Gold — Free & Open-Source (MIT) forum-style desktop notebook with
 13 specialized note types, 10 languages (RTL/LTR), voice-first random icons, offline wireless
-& USB mobile sync, and 12 WCAG themes from www.moussahamdi.com.
+& USB mobile sync, and 4 eye-comfort themes from www.moussahamdi.com.
 
 %install
 mkdir -p %{buildroot}/opt/moussahamdi-notebook %{buildroot}/usr/bin %{buildroot}/usr/share/applications %{buildroot}/usr/share/metainfo %{buildroot}/usr/share/icons/hicolor/512x512/apps %{buildroot}/usr/share/icons/hicolor/scalable/apps

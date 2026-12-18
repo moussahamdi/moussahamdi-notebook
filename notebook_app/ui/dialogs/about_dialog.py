@@ -1,4 +1,4 @@
-"""About, Program Info & Built-in User Guide dialog for MOUSSAHAMDI Notebook 1.6.5 Gold."""
+"""About, Program Info & Built-in User Guide dialog for MOUSSAHAMDI Notebook 1.8.5 Gold."""
 
 from __future__ import annotations
 
@@ -77,7 +77,7 @@ def _user_guide_text(lang: str) -> str:
 
 
 class AboutDialog(QDialog):
-    """Rounded About, Program Info & User Guide window for MOUSSAHAMDI Notebook 1.6.5 Gold."""
+    """Rounded About, Program Info & User Guide window for MOUSSAHAMDI Notebook 1.8.5 Gold."""
 
     def __init__(
         self,

@@ -79,7 +79,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--db", default=None, help="Optional custom SQLite path")
     parser.add_argument("--lang", default=None, choices=["ar", "en", "fr", "es", "de", "it"])
     parser.add_argument("--theme", default=None, choices=["light", "dark"])
-    parser.add_argument("--scheme", default=None, choices=["emerald", "forest", "ocean", "harvest", "terracotta", "royal"])
+    parser.add_argument("--scheme", default=None, choices=["white", "red", "brown", "black"])
     parser.add_argument("--no-seed", action="store_true", help="Do not seed starter notes on an empty database")
     parser.add_argument("--no-splash", action="store_true", help="Skip the start-up splash screen")
     parser.add_argument("--demo", action="store_true",
@@ -105,7 +105,7 @@ def bootstrap(args: argparse.Namespace) -> Session:
 
     lang = args.lang or svc.get_setting("lang", "ar")
     theme = "dark" if (args.theme or svc.get_setting("theme", "light")) == "dark" else "light"
-    scheme = normalize_scheme(args.scheme or svc.get_setting("scheme", "emerald"))
+    scheme = normalize_scheme(args.scheme or svc.get_setting("scheme", "white"))
 
     from notebook_app.ui.components.widgets import apply_app_layout_direction
 

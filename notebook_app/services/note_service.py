@@ -57,6 +57,7 @@ from notebook_app.models import (
     ProductSpec,
 )
 from notebook_app.services.currency_service import CurrencyService, DEFAULT_CURRENCY_RATES
+from notebook_app.services.media_hub_service import MediaHubService
 from notebook_app.services.unit_service import UnitService
 from notebook_app.services.validators import (
     COMPOUND_TITLE_MAX_WORDS,
@@ -205,19 +206,44 @@ def _text_columns(model):
 
 
 class NoteService:
-    """High-level domain service for MOUSSAHAMDI Notebook 1.6.5 Gold."""
+    """High-level domain service for MOUSSAHAMDI Notebook 1.8.5 Gold."""
 
     def __init__(self, db: DatabaseManager):
         self.db = db
         self.currency = CurrencyService(db)
         self.units = UnitService()
         self.weather = WeatherService()
+        self.media_hub = MediaHubService(self)
 
     @staticmethod
     def _format_ts(dt: datetime | None) -> str:
         if dt is None:
             return ""
+        if isinstance(dt, str):
+            return dt[:16].replace("T", " ")
         return dt.strftime("%Y-%m-%d %H:%M")
+
+    @staticmethod
+    def _dt_sort_key(dt: Any) -> float:
+        """Timezone-safe sortable epoch key for mixed naive/aware SQLite datetimes."""
+        if dt is None:
+            return 0.0
+        if isinstance(dt, str):
+            s = dt.strip().replace(" ", "T")
+            if s.endswith("Z"):
+                s = s[:-1] + "+00:00"
+            try:
+                dt = datetime.fromisoformat(s)
+            except ValueError:
+                return 0.0
+        if isinstance(dt, datetime):
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            try:
+                return dt.timestamp()
+            except (OSError, OverflowError, ValueError):
+                return 0.0
+        return 0.0
 
     # ------------------------------------------------------------------
     # Cover Banner Settings
@@ -616,7 +642,11 @@ class NoteService:
                 kind = "category" if not sec.accepts_notes else ("main" if depth == 0 else "sub")
                 scope = [sid] if sec.accepts_notes else sorted(_descendants(sid))
                 total = sum(counts.get(x, 0) for x in scope)
-                best = max((newest[x] + (x,) for x in scope if x in newest), default=None, key=lambda t: (t[0], t[1]))
+                best = max(
+                    (newest[x] + (x,) for x in scope if x in newest),
+                    default=None,
+                    key=lambda t: (self._dt_sort_key(t[0]), t[1]),
+                )
                 excerpt, latest_at = "", ""
                 if best is not None:
                     body = s.scalar(select(Note.body).where(Note.id == best[1])) or ""
@@ -1380,7 +1410,7 @@ class NoteService:
         return {"code": c, "rate_to_usd": r, "is_manual": True, "updated_at": self._format_ts(now)}
 
     def refresh_rates_online(self, timeout: int = 6) -> dict[str, Any]:
-        req = urllib.request.Request("https://open.er-api.com/v6/latest/USD", headers={"User-Agent": "MOUSSAHAMDI-Notebook/1.6.5"})
+        req = urllib.request.Request("https://open.er-api.com/v6/latest/USD", headers={"User-Agent": "MOUSSAHAMDI-Notebook/1.8.5"})
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             payload = json.loads(resp.read().decode("utf-8"))
         raw_rates = payload.get("rates") if isinstance(payload, dict) else None
@@ -2049,9 +2079,9 @@ class NoteService:
                         serialized_stage2[rid] = row
                         kept.append(undecided_by_id[rid])
                 if order == "recent":
-                    kept.sort(key=lambda n: ((n.updated_at or n.created_at or datetime.min), int(n.id)), reverse=True)
+                    kept.sort(key=lambda n: (self._dt_sort_key(n.updated_at or n.created_at), int(n.id)), reverse=True)
                 else:
-                    kept.sort(key=lambda n: (bool(n.is_pinned), (n.updated_at or n.created_at or datetime.min), int(n.id)), reverse=True)
+                    kept.sort(key=lambda n: (bool(n.is_pinned), self._dt_sort_key(n.updated_at or n.created_at), int(n.id)), reverse=True)
 
             total = len(kept)
             window = kept[clean_offset:win_end]
@@ -3627,7 +3657,7 @@ class NoteService:
         sec_general = self.create_section(name="الملاحظات العامة", description="قسم الملاحظات العامة واليومية المنظمة.", parent_id=cat_general["id"], accepts_notes=True, icon="📝")
         sec_projects = self.create_section(name="المشاريع والمتابعة", description="قسم مخصص لمتابعة المهام والأفكار والتطوير.", parent_id=cat_general["id"], accepts_notes=True, icon="🎯")
         samples = [
-            (sec_general["id"], "💡", "مرحبًا بك في MOUSSAHAMDI Notebook 1.6.5 Gold! يدعم هذا الإصدار 10 لغات والملاحظات الصوتية كخيار أول بأيقونات مرئية عشوائية ومزامنة USB الفورية و13 نوعًا متخصصًا من الملاحظات والتقويم الشامل.", "ترحيب، منتدى", True),
+            (sec_general["id"], "💡", "مرحبًا بك في MOUSSAHAMDI Notebook 1.8.5 Gold! يدعم هذا الإصدار 10 لغات والملاحظات الصوتية كخيار أول بأيقونات مرئية عشوائية ومزامنة USB الفورية و13 نوعًا متخصصًا من الملاحظات والتقويم الشامل.", "ترحيب، منتدى", True),
             (sec_projects["id"], "📌", "مراجعة خطة التطوير الأسبوعية وتحديث جدول المواعيد والمهام ذات الأولوية صباح الغد.", "متابعة، تطوير", False),
         ]
         created = [self.create_note(body=b, tags=t, is_pinned=p, section_id=sid, icon=ic) for sid, ic, b, t, p in samples]

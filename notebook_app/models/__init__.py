@@ -4,6 +4,7 @@ from notebook_app.models.base import Base, utc_now
 from notebook_app.models.core_models import (
     AppSetting,
     AudioAttachment,
+    AudioMarker,
     CompoundNoteLink,
     FavoriteList,
     FavoriteListItem,
@@ -11,6 +12,9 @@ from notebook_app.models.core_models import (
     Note,
     NoteComment,
     NoteImage,
+    ReelDailyLike,
+    ReelDailyView,
+    VideoReel,
 )
 from notebook_app.models.compound_models import (
     AppointmentProfile,
@@ -45,7 +49,8 @@ from notebook_app.models.specialized_models import (
 __all__ = [
     "Base", "utc_now",
     "AppSetting", "ForumSection", "Note", "NoteComment", "NoteImage", "CompoundNoteLink",
-    "FavoriteList", "FavoriteListItem", "AudioAttachment",
+    "FavoriteList", "FavoriteListItem", "AudioAttachment", "AudioMarker",
+    "VideoReel", "ReelDailyLike", "ReelDailyView",
     "ContactProfile", "ContactPhone", "ContactWebsite",
     "LocationProfile", "LocationPoint", "BookmarkProfile",
     "CitationProfile", "CitationCustomDetail",

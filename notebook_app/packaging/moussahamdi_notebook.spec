@@ -1,6 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
 """
-Unified Cross-Platform PyInstaller Spec for MOUSSAHAMDI Notebook 1.6.5 Gold
+Unified Cross-Platform PyInstaller Spec for MOUSSAHAMDI Notebook 1.8.5 Gold
 Supports Windows (.exe), Linux (ELF), and macOS (.app bundle).
 """
 
@@ -172,12 +172,12 @@ if is_mac:
         name="MOUSSAHAMDI Notebook.app",
         icon=icon_file,
         bundle_identifier="com.moussahamdi.notebook",
-        version="1.6.5",
+        version="1.8.5",
         info_plist={
             "CFBundleDisplayName": "MOUSSAHAMDI Notebook",
             "CFBundleName": "MOUSSAHAMDI Notebook",
-            "CFBundleShortVersionString": "1.6.5",
-            "CFBundleVersion": "1.6.5 Gold",
+            "CFBundleShortVersionString": "1.8.5",
+            "CFBundleVersion": "1.8.5 Gold",
             "NSHumanReadableCopyright": "Copyright (c) Moussa Hamdi — www.moussahamdi.com",
             "NSHighResolutionCapable": True,
             "NSMicrophoneUsageDescription": "MOUSSAHAMDI Notebook uses the microphone to record voice notes and voice comments.",

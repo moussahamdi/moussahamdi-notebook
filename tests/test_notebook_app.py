@@ -1,4 +1,4 @@
-"""MOUSSAHAMDI Notebook 1.6.5 Gold — Automated test suite (run: pytest  or  python tests/test_notebook_app.py)."""
+"""MOUSSAHAMDI Notebook 1.8.5 Gold — Automated test suite (run: pytest  or  python tests/test_notebook_app.py)."""
 
 from __future__ import annotations
 
@@ -224,7 +224,7 @@ def test_ui_and_calendar_views() -> None:
             win = NotebookMessengerWindow(svc, lang="ar", theme="light", scheme="emerald")
             app.processEvents()
 
-            assert __version__ == "1.6.5"
+            assert __version__ == "1.8.5"
             assert win.windowTitle() == __full_title__
 
             # Verify 6-View CalendarDialog
@@ -380,8 +380,11 @@ def test_redesigned_shell_sidebar_palette_and_chips() -> None:
             assert shell.property("chrome") in ("round", "solid")
             assert win.layoutDirection() == Qt.RightToLeft
 
-            # Microsoft Edge-style vertical tabs sidebar + top main categories navbar
-            assert 180 <= win.sidebar.width() <= 240, f"Expected Edge vertical tabs sidebar, got width={win.sidebar.width()}"
+            # Compact icons-only vertical tabs sidebar + prominent Written Notes Add buttons + 4 themes
+            assert 48 <= win.sidebar.width() <= 68, f"Expected compact icon-only tabs sidebar, got width={win.sidebar.width()}"
+            assert SUPPORTED_SCHEMES == ("white", "red", "brown", "black")
+            assert hasattr(win, "btn_notes_add_note") and win.btn_notes_add_note.isVisible()
+            assert hasattr(win, "btn_notes_add_section") and win.btn_notes_add_section.isVisible()
             assert win.btn_new_tab in win.sidebar.findChildren(QPushButton)
             assert win.btn_settings_gear in win.sidebar.findChildren(QPushButton)
             assert win.btn_settings_gear.y() > win.btn_new_tab.y(), "Options button must sit at the bottom of the vertical tabs sidebar"
@@ -428,12 +431,12 @@ def test_redesigned_shell_sidebar_palette_and_chips() -> None:
                 win.go_home()
             win.lang_combo.setCurrentIndex(win.lang_combo.findData("ar"))
 
-            # theme + scheme switching keeps the window functional
+            # switching through all 4 themes (white, red, brown, black) keeps the window functional
             for sc in SUPPORTED_SCHEMES:
                 win.scheme_combo.setCurrentIndex(win.scheme_combo.findData(sc))
-                win._on_toggle_theme()
                 app.processEvents()
-            assert win.scheme == SUPPORTED_SCHEMES[-1]
+                assert win.scheme == sc
+            assert win.scheme == SUPPORTED_SCHEMES[-1] and win.theme == "dark"
 
             # responsive columns
             win.resize(1300, 800)
@@ -574,7 +577,7 @@ def test_splash_screen_bootstrap_and_release_version() -> None:
     saved_env = os.environ.pop("NOTEBOOK_NO_SPLASH", None)
     try:
         with tempfile.TemporaryDirectory() as tmp:
-            base = ["--db", str(Path(tmp) / "splash.db"), "--lang", "en", "--theme", "dark", "--scheme", "royal"]
+            base = ["--db", str(Path(tmp) / "splash.db"), "--lang", "en", "--theme", "dark", "--scheme", "black"]
 
             # 1. splash is created and visible while the window is built (but not yet shown)
             args = app_run.build_parser().parse_args(base)
@@ -635,8 +638,8 @@ def test_splash_screen_bootstrap_and_release_version() -> None:
                 assert sp.is_closed
         app.processEvents()
 
-        # 6. release 1.6.5: version constants agree everywhere
-        assert __version__ == "1.6.5" and __release_tag__ == "1.6.5 Gold" and __full_title__ == "MOUSSAHAMDI Notebook 1.6.5 Gold"
+        # 6. release 1.8.5: version constants agree everywhere
+        assert __version__ == "1.8.5" and __release_tag__ == "1.8.5 Gold" and __full_title__ == "MOUSSAHAMDI Notebook 1.8.5 Gold"
         # (pyproject.toml / CHANGELOG.md / packaging files are not part of the flat bundle)
         print("[PASS] 7. Splash Screen, Start-up Bootstrap, Opt-out, 6 Languages & Release 1.2.0 Consistency")
     finally:
@@ -756,9 +759,9 @@ def test_window_pattern_single_line_chips_and_home_breadcrumb() -> None:
             cat_boxes = win._content_host.findChildren(QFrame, "ForumCategoryBox")
             assert len(cat_boxes) >= 3, "Expected ForumCategoryBox widgets on Home"
             voice_banners = win._content_host.findChildren(QFrame, "HomeVoiceSyncBanner")
-            assert len(voice_banners) == 1, "Expected prominent HomeVoiceSyncBanner at top of Home"
-            first_top = voice_banners[0].mapTo(win.content_card, voice_banners[0].rect().topLeft()).y()
-            assert first_top <= 16, f"Home Voice+Sync banner must start immediately at top of content_card, y={first_top}"
+            assert len(voice_banners) == 0, "Quick Voice Note banner should be removed from Desktop Home"
+            first_top = cat_boxes[0].mapTo(win.content_card, cat_boxes[0].rect().topLeft()).y()
+            assert first_top <= 16, f"Home category box must start immediately at top of content_card, y={first_top}"
             b_plain = next(b for b in cat_boxes if any("تصنيف بلا وصف" in l.text() for l in b.findChildren(QLabel)))
             b_desc = next(b for b in cat_boxes if any("تصنيف بوصف" in l.text() for l in b.findChildren(QLabel)))
             assert b_desc.height() == b_plain.height(), f"Category description must not add height: {b_desc.height()} vs {b_plain.height()}"
@@ -885,11 +888,11 @@ def test_v140_taskbar_favorites_search_copy_comments_and_audio() -> None:
             assert fs == QRect(48, 27, 1824, 1026), fs
             assert compute_fullscreen_margins(QRect(0, 0, 1920, 1080), margin_ratio=0.05) == (48, 27, 48, 27)
 
-            # 2. About dialog displays 1.6.5 Gold
+            # 2. About dialog displays 1.8.5 Gold
             ar_i18n = I18n("ar")
             about = AboutDialog(ar_i18n, db.db_path, theme="light", scheme="emerald")
             about_texts = " ".join(lbl.text() for lbl in about.findChildren(QLabel))
-            assert "1.6.5" in about_texts
+            assert "1.8.5" in about_texts
             about.close()
 
             # 3. Fixed icon combo: wide enough, dedicated objectName, non-empty tooltips
@@ -1042,12 +1045,12 @@ def test_v140_taskbar_favorites_search_copy_comments_and_audio() -> None:
             assert win.btn_title_add.text() == "📝", f"Add icon must be note & pen, got {win.btn_title_add.text()!r}"
             assert win.btn_title_add.menu() is not None and len(win.btn_title_add.menu().actions()) >= len(NOTE_TYPES) + 3
 
-            # Right sidebar vertical tabs are strictly RTL in Arabic (icon on the right of text)
+            # Right sidebar vertical tabs are compact icon-only tiles in RTL with rich tooltip
             tab_rows = [f for f in win._open_items_strip.findChildren(QFrame) if f.objectName() == "EdgeVerticalTab"]
             assert tab_rows and tab_rows[0].layoutDirection() == Qt.RightToLeft
             tab_ic = tab_rows[0].findChild(QLabel, "NbItemIcon")
             tab_tx = tab_rows[0].findChild(QLabel, "NbItemText")
-            assert tab_ic is not None and tab_tx is not None and tab_ic.x() > tab_tx.x(), "RTL tab icon must sit to the right of text"
+            assert tab_ic is not None and tab_tx is None and tab_rows[0].width() <= 44, "Tabs sidebar must be compact icon-only"
 
             # Opening a Favorites Folder shows nested sub-folders/pages; opening nested page shows hierarchical breadcrumb
             win.open_favorite_list(fav_folder["id"])
@@ -2124,9 +2127,9 @@ def test_v160_gold_languages_voice_first_random_icons_and_sync():
     from notebook_app.ui.dialogs.quick_voice_dialog import QuickVoiceNoteDialog
     from notebook_app.ui.dialogs.usb_sync_dialog import UsbSyncDialog
 
-    assert __version__ == "1.6.5"
-    assert __release_tag__ == "1.6.5 Gold"
-    assert __full_title__ == "MOUSSAHAMDI Notebook 1.6.5 Gold"
+    assert __version__ == "1.8.5"
+    assert __release_tag__ == "1.8.5 Gold"
+    assert __full_title__ == "MOUSSAHAMDI Notebook 1.8.5 Gold"
 
     # 1. All 10 languages including zh, ja, ru, tr
     for req_lang in ("ar", "en", "fr", "es", "de", "it", "zh", "ja", "ru", "tr"):
@@ -2168,17 +2171,15 @@ def test_v160_gold_languages_voice_first_random_icons_and_sync():
             voice_page = svc.list_notes_page(section_id=sec_id, note_types=["voice"])
             assert len(voice_page["items"]) == 2
 
-            # 3. MainWindow exposes Voice Notes FIRST & Prominent USB Sync buttons
+            # 3. MainWindow exposes Prominent USB Sync buttons (Quick Voice Note UI removed in favor of Radio Hub)
             win = NotebookMessengerWindow(svc)
             win.show()
             app.processEvents()
-            assert hasattr(win, "btn_title_voice") and win.btn_title_voice.isVisible()
+            assert not hasattr(win, "btn_title_voice")
             assert hasattr(win, "btn_title_usb_sync") and win.btn_title_usb_sync.isVisible()
-            assert hasattr(win, "btn_sidebar_voice")
+            assert not hasattr(win, "btn_sidebar_voice")
             assert hasattr(win, "btn_sidebar_usb_sync")
             assert "voice" in win._type_filter_btns
-            first_menu_act = win.btn_title_add.menu().actions()[0]
-            assert "🎙️" in first_menu_act.text()
 
             # Switch to Chinese, Japanese, Russian, Turkish cleanly
             for lg in ("zh", "ja", "ru", "tr"):
@@ -2197,7 +2198,181 @@ def test_v160_gold_languages_voice_first_random_icons_and_sync():
             win.close()
         finally:
             db.dispose()
-    print("[PASS] 17. v1.6.5 Gold: 10 Languages (+zh/ja/ru/tr), Voice-First Random Icons & Prominent USB Sync")
+    print("[PASS] 17. v1.8.5 Gold: 10 Languages (+zh/ja/ru/tr), Voice-First Random Icons & Prominent USB Sync")
+
+
+def test_v185_gold_four_hub_order_photos_reels_and_radio_markers():
+    """Verify v1.8.5 Gold Desktop:
+    1. Exact 4-hub order: Written Notes -> Photos -> Videos (8s Reels) -> Radio
+    2. Photo Album + Document Scanner + Visual Properties (flower color) + Contact Linking
+    3. 8s Video Reels + Daily Like (max 1/day cumulative) + Daily Views (max 5/day) + Carpet/Wall properties
+    4. Radio Second-by-Second Timestamp Markers & comment search
+    """
+    from datetime import datetime
+    from PySide6.QtGui import QColor, QImage
+    from notebook_app import __full_title__, __release_tag__, __version__
+    from notebook_app.services.media_hub_service import (
+        DOCUMENT_SCAN_MODES,
+        DocumentScannerEngine,
+        ReelRules,
+    )
+
+    assert __version__ == "1.8.5"
+    assert __release_tag__ == "1.8.5 Gold"
+    assert __full_title__ == "MOUSSAHAMDI Notebook 1.8.5 Gold"
+
+    # 1. All 4 hub labels exist across all 10 languages
+    for lg in SUPPORTED_LANGS:
+        tr = I18n(lg)
+        for k in ("hub_notes", "hub_photos", "hub_videos", "hub_radio", "tip_radio_add_marker"):
+            assert tr.t(k) != k and tr.t(k).strip()
+
+    # 2. Pure-Qt Document Scanner Engine (all 5 modes + 90° rotation + crop)
+    src_img = QImage(120, 80, QImage.Format_RGB888)
+    src_img.fill(QColor(235, 232, 222))
+    for x in range(20, 100):
+        for y in range(32, 38):
+            src_img.setPixelColor(x, y, QColor(25, 25, 40))
+    for mode in DOCUMENT_SCAN_MODES:
+        out_img = DocumentScannerEngine.process_qimage(
+            src_img,
+            mode=mode,
+            rotation_turns=1,
+            crop_left=0.1,
+            crop_right=0.1,
+        )
+        assert not out_img.isNull()
+        assert 62 <= out_img.width() <= 66
+        assert out_img.height() == 120
+
+    app = QApplication.instance() or QApplication(sys.argv)
+    with tempfile.TemporaryDirectory() as tmp:
+        db = DatabaseManager(Path(tmp) / "v185.db")
+        try:
+            svc = NoteService(db)
+            mh = svc.media_hub
+
+            # Create a contact to link to photos & video memories
+            contact = mh.create_quick_contact("أحمد محمود", "+201001234567")
+            cid = contact["note_id"]
+
+            # 3. Photo Album + Document Scanner + Visual Properties (flower color)
+            img_path = Path(tmp) / "flower_doc.jpg"
+            src_img.save(str(img_path), "JPG", 90)
+            p_doc = mh.create_photo_note(
+                img_path,
+                caption="محاضرة النباتات الأسبوعية",
+                media_kind="document",
+                category="محاضرات",
+                properties=[{"key": "لون الزهرة", "value": "أحمر"}],
+                contact_note_ids=[cid],
+            )
+            p_hand = mh.create_photo_note(
+                img_path,
+                caption="ملخص بخط اليد للدرس",
+                media_kind="handwritten",
+                category="ملاحظات يدوية",
+                properties=[{"key": "المادة", "value": "أحياء"}],
+            )
+            assert p_doc["media_kind"] == "document"
+            assert p_hand["media_kind"] == "handwritten"
+            found_flower = mh.list_album_images(query="لون الزهرة")
+            assert len(found_flower) == 1 and found_flower[0]["id"] == p_doc["id"]
+            found_by_contact = mh.list_album_images(contact_note_id=cid)
+            assert len(found_by_contact) == 1 and found_by_contact[0]["id"] == p_doc["id"]
+
+            # 4. 8-second Video Reels: Daily Like (max 1/day cumulative) & Daily Views (max 5/day)
+            vid_path = Path(tmp) / "clip8s.mp4"
+            vid_path.write_bytes(b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom")
+            reel = mh.create_video_reel(
+                vid_path,
+                caption="ذكرى عائلية في الصالة",
+                category="ذكريات",
+                duration_ms=14000,
+                properties=[
+                    {"key": "لون السجادة", "value": "أزرق"},
+                    {"key": "لون الحائط", "value": "أبيض"},
+                ],
+                contact_note_ids=[cid],
+            )
+            rid = reel["id"]
+            assert reel["duration_ms"] == ReelRules.MAX_REEL_DURATION_MS == 8000
+
+            # Search video reel by carpet/wall color and linked contact
+            assert len(mh.list_video_reels(query="لون السجادة")) == 1
+            assert len(mh.list_video_reels(query="أبيض")) == 1
+            assert len(mh.list_video_reels(contact_note_id=cid)) == 1
+
+            day1 = datetime(2026, 12, 18, 12, 0, 0)
+            day2 = datetime(2026, 12, 19, 12, 0, 0)
+
+            # Daily Like rule
+            l1 = mh.record_reel_like(rid, now=day1)
+            assert l1["added"] is True and l1["total_likes"] == 1 and l1["liked_today"] is True
+            l2 = mh.record_reel_like(rid, now=day1)
+            assert l2["added"] is False and l2["total_likes"] == 1 and l2["liked_today"] is True
+            l3 = mh.record_reel_like(rid, now=day2)
+            assert l3["added"] is True and l3["total_likes"] == 2 and l3["liked_today"] is True
+
+            # Daily View rule (max 5 counted/day, unlimited replays allowed)
+            for expected in range(1, 6):
+                vr = mh.record_reel_view(rid, now=day1)
+                assert vr["counted"] is True
+                assert vr["views_today"] == expected
+                assert vr["total_views"] == expected
+            for _ in range(3):
+                vr_extra = mh.record_reel_view(rid, now=day1)
+                assert vr_extra["counted"] is False
+                assert vr_extra["views_today"] == 5
+                assert vr_extra["total_views"] == 5
+            vr_next_day = mh.record_reel_view(rid, now=day2)
+            assert vr_next_day["counted"] is True
+            assert vr_next_day["views_today"] == 1
+            assert vr_next_day["total_views"] == 6
+
+            # 5. Radio Second-by-Second Audio Timestamp Markers
+            wav = _write_dummy_wav(Path(tmp) / "lecture.wav", 1.2)
+            vnote = svc.create_quick_voice_note(wav, duration_ms=95000, title="محاضرة صوتية")
+            aid = vnote["audio"]["id"]
+            m1 = mh.add_audio_marker(aid, 8000, "بداية شرح المعادلة")
+            m2 = mh.add_audio_marker(aid, 85000, "سؤال مهم للامتحان")
+            assert m1["timestamp"] == "00:08"
+            assert m2["timestamp"] == "01:25"
+            markers = mh.list_audio_markers(aid)
+            assert len(markers) == 2 and markers[0]["position_seconds"] == 8 and markers[1]["position_seconds"] == 85
+            assert len(mh.list_radio_clips_with_markers(query="للامتحان")) == 1
+            mh.update_audio_marker(m1["id"], position_ms=10000, comment="تم تحديث التعليق")
+            assert mh.list_audio_markers(aid)[0]["timestamp"] == "00:10"
+            mh.delete_audio_marker(m2["id"])
+            assert len(mh.list_audio_markers(aid)) == 1
+
+            # 6. MainWindow starts on Written Notes first, and hubs follow exact order: Notes -> Photos -> Videos -> Radio
+            win = NotebookMessengerWindow(svc)
+            win.show()
+            app.processEvents()
+            assert win.active_hub == "notes"
+            assert win.hub_stack.currentIndex() == 0
+            assert list(win._hub_buttons.keys()) == ["notes", "photos", "videos", "radio"]
+
+            win.set_active_hub("photos")
+            app.processEvents()
+            assert win.hub_stack.currentIndex() == 1
+
+            win.set_active_hub("videos")
+            app.processEvents()
+            assert win.hub_stack.currentIndex() == 2
+
+            win.set_active_hub("radio")
+            app.processEvents()
+            assert win.hub_stack.currentIndex() == 3
+
+            win.set_active_hub("notes")
+            app.processEvents()
+            assert win.hub_stack.currentIndex() == 0
+            win.close()
+        finally:
+            db.dispose()
+    print("[PASS] 18. v1.8.5 Gold Desktop: 4-Hub Order (Notes->Photos->Videos->Radio), Document Scanner, 8s Reels & Radio Markers")
 
 
 if __name__ == "__main__":
@@ -2218,4 +2393,5 @@ if __name__ == "__main__":
     test_voice_notes_export_and_import()
     test_spectral_noise_reduction_and_low_mic_handling()
     test_v160_gold_languages_voice_first_random_icons_and_sync()
-    print("ALL_160_GOLD_TESTS_PASSED")
+    test_v185_gold_four_hub_order_photos_reels_and_radio_markers()
+    print("ALL_185_GOLD_TESTS_PASSED")

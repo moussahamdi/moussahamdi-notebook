@@ -1,4 +1,4 @@
-"""Design system tokens, 12 WCAG-verified colour palettes, and QSS renderer."""
+"""Design system tokens, 4 WCAG-verified colour palettes (White, Warm Red, Antique Paper Brown, Black), and QSS renderer."""
 
 from __future__ import annotations
 
@@ -88,138 +88,88 @@ class ThemePalette:
         return self.name == "dark"
 
 
-SUPPORTED_SCHEMES: tuple[str, ...] = ("emerald", "forest", "ocean", "harvest", "terracotta", "royal")
+SUPPORTED_SCHEMES: tuple[str, ...] = ("white", "red", "brown", "black")
 
-SCHEME_LABELS: dict[str, dict[str, str]] = {
-    "emerald": {"ar": "الزمرد", "en": "Emerald", "fr": "Émeraude", "es": "Esmeralda", "de": "Smaragd", "it": "Smeraldo", "zh": "祖母绿", "ja": "エメラルド", "ru": "Изумруд", "tr": "Zümrüt"},
-    "forest": {"ar": "الزيتون", "en": "Olive", "fr": "Olive", "es": "Olivo", "de": "Olive", "it": "Olivo", "zh": "橄榄绿", "ja": "オリーブ", "ru": "Олива", "tr": "Zeytin"},
-    "ocean": {"ar": "الأزرق", "en": "Cobalt", "fr": "Cobalt", "es": "Cobalto", "de": "Kobalt", "it": "Cobalto", "zh": "钴蓝", "ja": "コバルト", "ru": "Кобальт", "tr": "Kobalt"},
-    "harvest": {"ar": "الذهبي", "en": "Harvest", "fr": "Doré", "es": "Dorado", "de": "Gold", "it": "Dorato", "zh": "丰收金", "ja": "ゴールド", "ru": "Золотой", "tr": "Altın"},
-    "terracotta": {"ar": "الطمي", "en": "Terracotta", "fr": "Terre Cuite", "es": "Terracota", "de": "Terrakotta", "it": "Terra Cotta", "zh": "赤陶红", "ja": "テラコッタ", "ru": "Терракота", "tr": "Terrakota"},
-    "royal": {"ar": "الملكي", "en": "Royal", "fr": "Royal", "es": "Real", "de": "Indigo", "it": "Indaco", "zh": "皇家靛", "ja": "ロイヤル", "ru": "Индиго", "tr": "Kraliyet"},
+_LEGACY_SCHEME_MAP: dict[str, str] = {
+    "white": "white",
+    "red": "red",
+    "brown": "brown",
+    "black": "black",
+    # Backward compatibility for legacy saved settings
+    "emerald": "white",
+    "ocean": "white",
+    "royal": "white",
+    "terracotta": "red",
+    "harvest": "brown",
+    "forest": "brown",
+    "dark": "black",
+    "light": "white",
 }
 
+SCHEME_LABELS: dict[str, dict[str, str]] = {
+    "white": {
+        "ar": "الأبيض", "en": "White", "fr": "Blanc", "es": "Blanco", "de": "Weiß",
+        "it": "Bianco", "zh": "纯白", "ja": "ホワイト", "ru": "Белый", "tr": "Beyaz",
+    },
+    "red": {
+        "ar": "الأحمر الدافئ", "en": "Warm Red", "fr": "Rouge Doux", "es": "Rojo Cálido", "de": "Warmes Rot",
+        "it": "Rosso Caldo", "zh": "暖红护眼", "ja": "ウォームレッド", "ru": "Тёплый красный", "tr": "Sıcak Kırmızı",
+    },
+    "brown": {
+        "ar": "البني (ورق قديم)", "en": "Antique Paper", "fr": "Papier Ancien", "es": "Papel Antiguo", "de": "Altes Papier",
+        "it": "Carta Antica", "zh": "复古纸页", "ja": "古紙ブラウン", "ru": "Старая бумага", "tr": "Eski Kağıt",
+    },
+    "black": {
+        "ar": "الأسود", "en": "Black", "fr": "Noir", "es": "Negro", "de": "Schwarz",
+        "it": "Nero", "zh": "暗黑", "ja": "ブラック", "ru": "Чёрный", "tr": "Siyah",
+    },
+}
+
+_PALETTE_WHITE = ThemePalette(
+    name="light", scheme="white",
+    bg_canvas="#F5F7FA", bg_surface="#FFFFFF", bg_surface_alt="#F8F9FC", bg_hover="#EAEFF7", bg_input="#FFFFFF",
+    border="#CBD4E1", border_subtle="#E2E8F0", border_strong="#64748B",
+    text_primary="#111827", text_secondary="#334155", text_muted="#556275",
+    accent="#1D4ED8", accent_hover="#1E40AF", accent_soft="#E0ECFF", accent_fg="#FFFFFF",
+    success="#166534", success_soft="#DDF5E4", warning="#8A4B08", warning_soft="#FDF0CF",
+    danger="#B42318", danger_soft="#FDE4E1", info="#0B5C94", info_soft="#DCEEFB",
+)
+
+_PALETTE_WARM_RED = ThemePalette(
+    name="light", scheme="red",
+    bg_canvas="#FBF3F0", bg_surface="#FFFDFB", bg_surface_alt="#F6E8E3", bg_hover="#F0DBD4", bg_input="#FFFDFB",
+    border="#DFC2B8", border_subtle="#EEDCD5", border_strong="#9E6A5C",
+    text_primary="#2C1614", text_secondary="#52302B", text_muted="#6E4740",
+    accent="#A63B32", accent_hover="#882E26", accent_soft="#F9DFDA", accent_fg="#FFFFFF",
+    success="#166534", success_soft="#DDF5E4", warning="#8A4B08", warning_soft="#FDF0CF",
+    danger="#B42318", danger_soft="#FDE4E1", info="#0B5C94", info_soft="#DCEEFB",
+)
+
+_PALETTE_ANTIQUE_BROWN = ThemePalette(
+    name="light", scheme="brown",
+    bg_canvas="#F1E7D0", bg_surface="#FBF5E6", bg_surface_alt="#EFE3C8", bg_hover="#E6D6B3", bg_input="#FDF9EE",
+    border="#D3BE96", border_subtle="#E5D6B6", border_strong="#8B6F47",
+    text_primary="#2A1F13", text_secondary="#4E3C27", text_muted="#6A543A",
+    accent="#7C4D24", accent_hover="#613B1A", accent_soft="#EFE0C2", accent_fg="#FFFFFF",
+    success="#166534", success_soft="#DDF5E4", warning="#8A4B08", warning_soft="#FDF0CF",
+    danger="#B42318", danger_soft="#FDE4E1", info="#0B5C94", info_soft="#DCEEFB",
+)
+
+_PALETTE_BLACK = ThemePalette(
+    name="dark", scheme="black",
+    bg_canvas="#0A0B0E", bg_surface="#13151A", bg_surface_alt="#1B1E25", bg_hover="#252A34", bg_input="#0F1115",
+    border="#2D323E", border_subtle="#20242E", border_strong="#646D82",
+    text_primary="#F3F4F6", text_secondary="#C5CAD3", text_muted="#979FAE",
+    accent="#60A5FA", accent_hover="#93C5FD", accent_soft="#1B2E4B", accent_fg="#061224",
+    success="#5BE08A", success_soft="#103824", warning="#F7BE4B", warning_soft="#3A2A0A",
+    danger="#FF8A80", danger_soft="#431A1C", info="#7CC8FA", info_soft="#0D3250",
+)
+
 COLOR_SCHEMES: dict[str, dict[str, ThemePalette]] = {
-    "emerald": {
-        "light": ThemePalette(
-            name="light", scheme="emerald",
-            bg_canvas="#F2F5F4", bg_surface="#FFFFFF", bg_surface_alt="#F8FAF9", bg_hover="#E5EDEA", bg_input="#FFFFFF",
-            border="#C8D5CF", border_subtle="#E3EBE7", border_strong="#769386",
-            text_primary="#12231B", text_secondary="#304B3E", text_muted="#516C5F",
-            accent="#0A7456", accent_hover="#065A42", accent_soft="#D9F2E7", accent_fg="#FFFFFF",
-            success="#166534", success_soft="#DDF5E4", warning="#8A4B08", warning_soft="#FDF0CF",
-            danger="#B42318", danger_soft="#FDE4E1", info="#0B5C94", info_soft="#DCEEFB",
-        ),
-        "dark": ThemePalette(
-            name="dark", scheme="emerald",
-            bg_canvas="#0B130F", bg_surface="#111E18", bg_surface_alt="#16261F", bg_hover="#1F352B", bg_input="#0E1713",
-            border="#2C4439", border_subtle="#1E2F27", border_strong="#628D79",
-            text_primary="#ECF3F0", text_secondary="#C4D4CD", text_muted="#95ACA1",
-            accent="#34D3A0", accent_hover="#66E3BC", accent_soft="#0E3B2D", accent_fg="#04170F",
-            success="#5BE08A", success_soft="#103824", warning="#F7BE4B", warning_soft="#3A2A0A",
-            danger="#FF8A80", danger_soft="#431A1C", info="#7CC8FA", info_soft="#0D3250",
-        ),
-    },
-    "forest": {
-        "light": ThemePalette(
-            name="light", scheme="forest",
-            bg_canvas="#F4F5F2", bg_surface="#FFFFFF", bg_surface_alt="#F9FAF8", bg_hover="#EAEDE5", bg_input="#FFFFFF",
-            border="#D0D5C8", border_subtle="#E8EBE3", border_strong="#889376",
-            text_primary="#1C2312", text_secondary="#404B30", text_muted="#616C51",
-            accent="#476F0F", accent_hover="#365509", accent_soft="#E6F1CF", accent_fg="#FFFFFF",
-            success="#166534", success_soft="#DDF5E4", warning="#8A4B08", warning_soft="#FDF0CF",
-            danger="#B42318", danger_soft="#FDE4E1", info="#0B5C94", info_soft="#DCEEFB",
-        ),
-        "dark": ThemePalette(
-            name="dark", scheme="forest",
-            bg_canvas="#0F120C", bg_surface="#181D12", bg_surface_alt="#1F2517", bg_hover="#2C3321", bg_input="#13160E",
-            border="#3A422E", border_subtle="#282D1F", border_strong="#7B8967",
-            text_primary="#F0F3EC", text_secondary="#CED4C4", text_muted="#A3AC95",
-            accent="#B3D95A", accent_hover="#CBEB7E", accent_soft="#2A3A0E", accent_fg="#141C03",
-            success="#5BE08A", success_soft="#103824", warning="#F7BE4B", warning_soft="#3A2A0A",
-            danger="#FF8A80", danger_soft="#431A1C", info="#7CC8FA", info_soft="#0D3250",
-        ),
-    },
-    "ocean": {
-        "light": ThemePalette(
-            name="light", scheme="ocean",
-            bg_canvas="#F1F3F6", bg_surface="#FFFFFF", bg_surface_alt="#F8F9FA", bg_hover="#E4E8EF", bg_input="#FFFFFF",
-            border="#C5CDD8", border_subtle="#E1E6EC", border_strong="#6F809B",
-            text_primary="#121923", text_secondary="#303B4B", text_muted="#515C6C",
-            accent="#1B5FC4", accent_hover="#144A9C", accent_soft="#DAE8FC", accent_fg="#FFFFFF",
-            success="#166534", success_soft="#DDF5E4", warning="#8A4B08", warning_soft="#FDF0CF",
-            danger="#B42318", danger_soft="#FDE4E1", info="#0B5C94", info_soft="#DCEEFB",
-        ),
-        "dark": ThemePalette(
-            name="dark", scheme="ocean",
-            bg_canvas="#0A0E14", bg_surface="#0F161F", bg_surface_alt="#141C28", bg_hover="#1C2738", bg_input="#0C1119",
-            border="#273549", border_subtle="#1B2432", border_strong="#597297",
-            text_primary="#ECEFF3", text_secondary="#C4CAD4", text_muted="#959EAC",
-            accent="#6AAEFF", accent_hover="#94C6FF", accent_soft="#123259", accent_fg="#041226",
-            success="#5BE08A", success_soft="#103824", warning="#F7BE4B", warning_soft="#3A2A0A",
-            danger="#FF8A80", danger_soft="#431A1C", info="#7CC8FA", info_soft="#0D3250",
-        ),
-    },
-    "harvest": {
-        "light": ThemePalette(
-            name="light", scheme="harvest",
-            bg_canvas="#F6F4F1", bg_surface="#FFFFFF", bg_surface_alt="#FAF9F8", bg_hover="#EFEBE4", bg_input="#FFFFFF",
-            border="#D8D2C5", border_subtle="#ECE9E1", border_strong="#9B8C6F",
-            text_primary="#231E12", text_secondary="#4B4230", text_muted="#6C6351",
-            accent="#955807", accent_hover="#774505", accent_soft="#FBEBC6", accent_fg="#FFFFFF",
-            success="#166534", success_soft="#DDF5E4", warning="#8A4B08", warning_soft="#FDF0CF",
-            danger="#B42318", danger_soft="#FDE4E1", info="#0B5C94", info_soft="#DCEEFB",
-        ),
-        "dark": ThemePalette(
-            name="dark", scheme="harvest",
-            bg_canvas="#12100B", bg_surface="#1D1912", bg_surface_alt="#252017", bg_hover="#342D20", bg_input="#17140E",
-            border="#433C2D", border_subtle="#2E291F", border_strong="#8B7E65",
-            text_primary="#F3F1EC", text_secondary="#D4CFC4", text_muted="#ACA495",
-            accent="#F5B63F", accent_hover="#FACB6E", accent_soft="#40300B", accent_fg="#241602",
-            success="#5BE08A", success_soft="#103824", warning="#F7BE4B", warning_soft="#3A2A0A",
-            danger="#FF8A80", danger_soft="#431A1C", info="#7CC8FA", info_soft="#0D3250",
-        ),
-    },
-    "terracotta": {
-        "light": ThemePalette(
-            name="light", scheme="terracotta",
-            bg_canvas="#F6F2F1", bg_surface="#FFFFFF", bg_surface_alt="#FAF8F8", bg_hover="#EFE7E4", bg_input="#FFFFFF",
-            border="#D8CAC5", border_subtle="#ECE4E1", border_strong="#9B7A6F",
-            text_primary="#231712", text_secondary="#4B3730", text_muted="#6C5851",
-            accent="#B03E17", accent_hover="#8F3010", accent_soft="#FBE2D6", accent_fg="#FFFFFF",
-            success="#166534", success_soft="#DDF5E4", warning="#8A4B08", warning_soft="#FDF0CF",
-            danger="#B42318", danger_soft="#FDE4E1", info="#0B5C94", info_soft="#DCEEFB",
-        ),
-        "dark": ThemePalette(
-            name="dark", scheme="terracotta",
-            bg_canvas="#120D0B", bg_surface="#1D1512", bg_surface_alt="#251B17", bg_hover="#342520", bg_input="#17100E",
-            border="#43332D", border_subtle="#2E231F", border_strong="#8B6F65",
-            text_primary="#F3EEEC", text_secondary="#D4C8C4", text_muted="#AC9B95",
-            accent="#F59868", accent_hover="#F9B391", accent_soft="#4A2314", accent_fg="#260D03",
-            success="#5BE08A", success_soft="#103824", warning="#F7BE4B", warning_soft="#3A2A0A",
-            danger="#FF8A80", danger_soft="#431A1C", info="#7CC8FA", info_soft="#0D3250",
-        ),
-    },
-    "royal": {
-        "light": ThemePalette(
-            name="light", scheme="royal",
-            bg_canvas="#F3F1F6", bg_surface="#FFFFFF", bg_surface_alt="#F8F8FA", bg_hover="#E7E4EF", bg_input="#FFFFFF",
-            border="#CBC5D8", border_subtle="#E5E1EC", border_strong="#7C6F9B",
-            text_primary="#171223", text_secondary="#38304B", text_muted="#59516C",
-            accent="#5B3BC4", accent_hover="#472CA0", accent_soft="#E7E0FA", accent_fg="#FFFFFF",
-            success="#166534", success_soft="#DDF5E4", warning="#8A4B08", warning_soft="#FDF0CF",
-            danger="#B42318", danger_soft="#FDE4E1", info="#0B5C94", info_soft="#DCEEFB",
-        ),
-        "dark": ThemePalette(
-            name="dark", scheme="royal",
-            bg_canvas="#0D0A14", bg_surface="#14101F", bg_surface_alt="#1A1428", bg_hover="#251D38", bg_input="#100C18",
-            border="#322848", border_subtle="#221C31", border_strong="#6C5B95",
-            text_primary="#EEECF3", text_secondary="#C9C4D4", text_muted="#9C95AC",
-            accent="#B0A2FA", accent_hover="#C8BEFC", accent_soft="#2F2560", accent_fg="#140B30",
-            success="#5BE08A", success_soft="#103824", warning="#F7BE4B", warning_soft="#3A2A0A",
-            danger="#FF8A80", danger_soft="#431A1C", info="#7CC8FA", info_soft="#0D3250",
-        ),
-    },
+    "white": {"light": _PALETTE_WHITE, "dark": _PALETTE_BLACK},
+    "red": {"light": _PALETTE_WARM_RED, "dark": _PALETTE_WARM_RED},
+    "brown": {"light": _PALETTE_ANTIQUE_BROWN, "dark": _PALETTE_ANTIQUE_BROWN},
+    "black": {"light": _PALETTE_BLACK, "dark": _PALETTE_BLACK},
 }
 
 
@@ -293,8 +243,8 @@ def note_type_colors(p: ThemePalette) -> dict[str, tuple[str, str]]:
 
 
 def normalize_scheme(scheme: str | None) -> str:
-    s = (scheme or "emerald").strip().lower()
-    return s if s in COLOR_SCHEMES else "emerald"
+    s = (scheme or "white").strip().lower()
+    return _LEGACY_SCHEME_MAP.get(s, "white")
 
 
 def scheme_label(scheme: str, lang: str = "ar") -> str:
@@ -302,10 +252,17 @@ def scheme_label(scheme: str, lang: str = "ar") -> str:
     return SCHEME_LABELS[sc].get(lang) or SCHEME_LABELS[sc]["en"]
 
 
-def get_palette(theme: str = "light", scheme: str = "emerald") -> ThemePalette:
+def get_palette(theme: str = "light", scheme: str = "white") -> ThemePalette:
     sc = normalize_scheme(scheme)
-    mode = "dark" if (theme or "").lower() == "dark" else "light"
-    return COLOR_SCHEMES[sc][mode]
+    if sc == "black":
+        return _PALETTE_BLACK
+    if sc == "red":
+        return _PALETTE_WARM_RED
+    if sc == "brown":
+        return _PALETTE_ANTIQUE_BROWN
+    if (theme or "").lower() == "dark":
+        return _PALETTE_BLACK
+    return _PALETTE_WHITE
 
 
 # ----------------------------------------------------------------------------
@@ -570,9 +527,9 @@ QFrame#MessengerWindowShell[winflat="true"], QFrame#MessengerWindowShell[chrome=
 QFrame#MessengerWindowShell[winflat="true"] { border: none; }
 QFrame#WindowTitleBar { background-color: transparent; border: none; border-radius: 0px; }
 QFrame#WindowTitleBar[branded="true"] {
-    background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #04291F, stop:0.35 #08543F, stop:0.65 #0B654C, stop:1 #04291F);
+    background-color: ${bg_surface};
     border: none;
-    border-bottom: 1px solid rgba(245, 207, 116, 0.45);
+    border-bottom: 2px solid qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #E53935, stop:0.17 #FB8C00, stop:0.33 #F9A825, stop:0.50 #43A047, stop:0.67 #039BE5, stop:0.84 #3949AB, stop:1 #8E24AA);
     border-top-left-radius: 13px;
     border-top-right-radius: 13px;
     border-bottom-left-radius: 0px;
@@ -584,7 +541,7 @@ QFrame#WindowTitleBar[branded="true"][chrome="solid"] {
     border-top-right-radius: 0px;
 }
 QFrame#TitleBarDivider {
-    background-color: rgba(245, 207, 116, 0.28);
+    background-color: ${border_subtle};
     border: none;
     border-radius: 0px;
 }
@@ -598,7 +555,7 @@ QLabel#BrandMark[logo="true"], QLabel#BrandMarkLarge[logo="true"], QLabel#BrandM
 QLabel#TitleBarIcon { background-color: transparent; font-size: 16px; }
 QLabel#TitleBarText { background-color: transparent; color: ${text_primary}; font-size: 13px; font-weight: 700; }
 QFrame#WindowTitleBar[branded="true"] QLabel#TitleBarText {
-    background-color: transparent; color: #F5CF74; font-size: 14px; font-weight: 800;
+    background-color: transparent; color: ${text_primary}; font-size: 14px; font-weight: 800;
 }
 QLabel#TitleBarBadge {
     background-color: ${accent_soft}; color: ${accent}; border-radius: 8px;
@@ -616,17 +573,17 @@ QPushButton#WinCloseBtn {
 }
 QPushButton#WinCloseBtn:hover { background-color: ${danger}; color: #FFFFFF; }
 QFrame#WindowTitleBar[branded="true"] QPushButton#WinCtrlBtn {
-    background-color: rgba(255, 255, 255, 0.08); color: #E6F4EE; border: 1px solid transparent; border-radius: 16px;
+    background-color: ${bg_surface_alt}; color: ${text_primary}; border: 1px solid ${border_subtle}; border-radius: 16px;
     font-size: 13px; font-weight: 600; padding: 0px;
 }
 QFrame#WindowTitleBar[branded="true"] QPushButton#WinCtrlBtn:hover {
-    background-color: rgba(245, 207, 116, 0.22); color: #FFE39C; border-color: rgba(245, 207, 116, 0.38);
+    background-color: ${accent_soft}; color: ${accent}; border-color: ${accent};
 }
 QFrame#WindowTitleBar[branded="true"] QPushButton#WinCtrlBtn[active="true"] {
-    background-color: #F5CF74; color: #04261D; border-color: #FFE299;
+    background-color: ${accent}; color: ${accent_fg}; border-color: ${accent};
 }
 QFrame#WindowTitleBar[branded="true"] QPushButton#WinCloseBtn {
-    background-color: rgba(255, 255, 255, 0.08); color: #E6F4EE; border: 1px solid transparent; border-radius: 16px;
+    background-color: ${bg_surface_alt}; color: ${text_primary}; border: 1px solid ${border_subtle}; border-radius: 16px;
     font-size: 13px; font-weight: 600; padding: 0px;
 }
 QFrame#WindowTitleBar[branded="true"] QPushButton#WinCloseBtn:hover {
@@ -1141,31 +1098,31 @@ QLineEdit#TitleSearchInput {
 QLineEdit#TitleSearchInput:hover { border-color: ${bstrong}; background-color: ${bg_surface}; }
 QLineEdit#TitleSearchInput:focus { border: 2px solid ${accent}; background-color: ${bg_surface}; padding: 3px 13px; }
 QFrame#WindowTitleBar[branded="true"] QLineEdit#TitleSearchInput {
-    background-color: rgba(3, 24, 18, 0.56); color: #F6FBF8;
-    border: 1px solid rgba(245, 207, 116, 0.34); border-radius: 16px;
+    background-color: ${bg_input}; color: ${text_primary};
+    border: 1px solid ${border}; border-radius: 16px;
     padding: 5px 16px; font-size: 13px; font-weight: 500;
-    selection-background-color: #F5CF74; selection-color: #04261D;
+    selection-background-color: ${accent}; selection-color: ${accent_fg};
 }
 QFrame#WindowTitleBar[branded="true"] QLineEdit#TitleSearchInput:hover {
-    background-color: rgba(3, 24, 18, 0.72); border-color: rgba(245, 207, 116, 0.62);
+    background-color: ${bg_surface}; border-color: ${bstrong};
 }
 QFrame#WindowTitleBar[branded="true"] QLineEdit#TitleSearchInput:focus {
-    background-color: rgba(3, 24, 18, 0.88); border: 2px solid #F5CF74; padding: 4px 15px;
+    background-color: ${bg_surface}; border: 2px solid ${accent}; padding: 4px 15px;
 }
 QPushButton#TitleActionBtn {
-    background-color: rgba(255, 255, 255, 0.10); color: #F5CF74;
-    border: 1px solid rgba(245, 207, 116, 0.30); border-radius: 16px;
+    background-color: ${bg_surface_alt}; color: ${text_primary};
+    border: 1px solid ${border}; border-radius: 16px;
     padding: 0px; font-size: 16px; font-weight: 700;
 }
 QPushButton#TitleActionBtn::menu-indicator { image: none; width: 0px; }
 QPushButton#TitleActionBtn:hover {
-    background-color: rgba(245, 207, 116, 0.22); border-color: #F5CF74; color: #FFF4D2;
+    background-color: ${accent_soft}; border-color: ${accent}; color: ${accent};
 }
 QPushButton#TitleActionBtn:pressed {
-    background-color: rgba(245, 207, 116, 0.34); border-color: #FFE299; color: #FFF4D2;
+    background-color: ${accent}; border-color: ${accent}; color: ${accent_fg};
 }
 QPushButton#TitleActionBtn[active="true"] {
-    background-color: #F5CF74; color: #04261D; border: 1px solid #FFE299;
+    background-color: ${accent}; color: ${accent_fg}; border: 1px solid ${accent};
 }
 QFrame#SearchSuggestPopup {
     background-color: ${bg_surface}; border: 1px solid ${bstrong}; border-radius: 12px;

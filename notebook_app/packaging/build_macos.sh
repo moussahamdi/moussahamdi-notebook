@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# macOS Universal App & DMG Builder — MOUSSAHAMDI Notebook 1.6.5 Gold (www.moussahamdi.com)
+# macOS Universal App & DMG Builder — MOUSSAHAMDI Notebook 1.8.5 Gold (www.moussahamdi.com)
 set -euo pipefail
 
 PKG_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -8,7 +8,7 @@ DIST_DIR="${APP_DIR}/dist"
 BUILD_DIR="${APP_DIR}/build"
 RELEASE_DIR="${APP_DIR}/release"
 PYTHON_BIN="${PYTHON_BIN:-python3}"
-VERSION="1.6.5"
+VERSION="1.8.5"
 ARCH="$(uname -m)"
 
 mkdir -p "${RELEASE_DIR}" "${BUILD_DIR}"

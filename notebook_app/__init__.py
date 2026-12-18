@@ -1,9 +1,9 @@
-"""MOUSSAHAMDI Notebook 1.6.5 Gold — Application package metadata."""
+"""MOUSSAHAMDI Notebook 1.8.5 Gold — Application package metadata."""
 
 __app_name__ = "MOUSSAHAMDI Notebook"
-__version__ = "1.6.5"
-__release_tag__ = "1.6.5 Gold"
-__full_title__ = "MOUSSAHAMDI Notebook 1.6.5 Gold"
+__version__ = "1.8.5"
+__release_tag__ = "1.8.5 Gold"
+__full_title__ = "MOUSSAHAMDI Notebook 1.8.5 Gold"
 __author__ = "Moussa Hamdi"
 __organization__ = "MOUSSAHAMDI"
 __domain__ = "moussahamdi.com"

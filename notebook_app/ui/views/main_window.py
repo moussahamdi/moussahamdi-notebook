@@ -41,6 +41,7 @@ from PySide6.QtWidgets import (
     QScrollArea,
     QSizePolicy,
     QSlider,
+    QStackedWidget,
     QTextEdit,
     QVBoxLayout,
     QWidget,
@@ -101,10 +102,11 @@ from notebook_app.ui.dialogs.search_dialog import SearchEngineDialog
 from notebook_app.ui.dialogs.statistics_dialog import StatisticsDialog
 from notebook_app.ui.dialogs.unit_converter_dialog import UnitConverterDialog
 from notebook_app.ui.dialogs.usb_sync_dialog import UsbSyncDialog
+from notebook_app.ui.views.media_hub_views import PhotoAlbumView, RadioMarkersView, VideoReelsView
 
-SIDEBAR_WIDTH = 206
-CONTENT_MAX_WIDTH = 1080
-DETAIL_MAX_WIDTH = 860
+SIDEBAR_WIDTH = 56
+CONTENT_MAX_WIDTH = 1180
+DETAIL_MAX_WIDTH = 880
 AUTO_COLLAPSE_BELOW = 640
 
 
@@ -361,7 +363,7 @@ class SearchSuggestPopup(QFrame):
 # Main window
 # ----------------------------------------------------------------------------
 class NotebookMessengerWindow(QMainWindow):
-    """Main application window for MOUSSAHAMDI Notebook 1.6.5 Gold."""
+    """Main application window for MOUSSAHAMDI Notebook 1.8.5 Gold."""
 
     closed = Signal()
 
@@ -376,11 +378,13 @@ class NotebookMessengerWindow(QMainWindow):
         self.service = service
         saved_lang = lang or service.get_setting("lang", "ar")
         saved_theme = theme or service.get_setting("theme", "light")
-        saved_scheme = normalize_scheme(scheme or service.get_setting("scheme", "emerald"))
+        saved_scheme = normalize_scheme(scheme or service.get_setting("scheme", "white"))
+        if scheme is None and saved_theme == "dark" and saved_scheme == "white":
+            saved_scheme = "black"
 
         self.i18n = I18n(saved_lang)
-        self.theme = "dark" if saved_theme == "dark" else "light"
         self.scheme = saved_scheme
+        self.theme = "dark" if saved_scheme == "black" else "light"
 
         self.current_view: str = "forum"  # "forum" | "section" | "note" | "favorites" | "tag"
         self.current_category_id: int | None = None
@@ -467,21 +471,19 @@ class NotebookMessengerWindow(QMainWindow):
         self.title_bar = MessengerTitleBar(self, show_max_min=True, show_ontop=True, branded=True, parent=shell)
         self.title_bar.ontop_toggled.connect(self._on_ontop_toggled)
 
-        # 1a. Essential action icons — Voice Notes FIRST, then Favorites, Add Note, Calendar, Radio, Prominent USB Sync
+        # 1a. Essential action icons — Favorites, Add Note, Calendar, Radio, Prominent USB Sync
         self._fav_bar_host = QWidget()
         self._fav_bar_lay = QHBoxLayout(self._fav_bar_host)
         self._fav_bar_lay.setContentsMargins(0, 0, 0, 0)
         self._fav_bar_lay.setSpacing(6)
-
-        self.btn_title_voice = self._make_title_action_btn("🎙️")
-        self.btn_title_voice.clicked.connect(self._on_open_quick_voice)
-        self._fav_bar_lay.addWidget(self.btn_title_voice)
 
         self.btn_favorites_menu = self._make_title_action_btn("🗂️")
         self.btn_favorites_menu.clicked.connect(self._on_favorites_menu)
         self._fav_bar_lay.addWidget(self.btn_favorites_menu)
 
         self.btn_title_add = self._make_title_action_btn("📝")
+        self.btn_title_add.setProperty("active", "true")
+        self.btn_title_add.setFixedSize(36, 34)
         self.btn_title_add.setMenu(self._build_title_add_menu())
         self.btn_add_note = self.btn_title_add  # backward-compatible alias
         self._fav_bar_lay.addWidget(self.btn_title_add)
@@ -523,6 +525,76 @@ class NotebookMessengerWindow(QMainWindow):
 
         root.addWidget(self.title_bar)
 
+        # 1c. Primary 4-Hub Switcher Bar in exact Desktop order:
+        #     1. Written Notes (First / Default) -> 2. Photos -> 3. Videos (8s Reels) -> 4. Radio
+        self.active_hub: str = "notes"
+        self.hub_bar = QFrame()
+        self.hub_bar.setObjectName("ControlStrip")
+        hub_lay = QHBoxLayout(self.hub_bar)
+        hub_lay.setContentsMargins(12, 5, 12, 5)
+        hub_lay.setSpacing(8)
+        self._hub_buttons: dict[str, QPushButton] = {}
+        for h_key in ("notes", "photos", "videos", "radio"):
+            b = QPushButton("")
+            b.setObjectName("ToggleChip")
+            b.setCheckable(True)
+            b.setChecked(h_key == "notes")
+            b.setFixedHeight(32)
+            b.setCursor(Qt.PointingHandCursor)
+            b.clicked.connect(lambda _=False, k=h_key: self.set_active_hub(k))
+            self._hub_buttons[h_key] = b
+            hub_lay.addWidget(b)
+        self.btn_hub_notes = self._hub_buttons["notes"]
+        self.btn_hub_photos = self._hub_buttons["photos"]
+        self.btn_hub_videos = self._hub_buttons["videos"]
+        self.btn_hub_radio = self._hub_buttons["radio"]
+        hub_lay.addStretch(1)
+
+        # Prominent Add Buttons for Written Notes (highlighted NbPrimaryBtn)
+        self._notes_add_bar = QWidget()
+        nab_lay = QHBoxLayout(self._notes_add_bar)
+        nab_lay.setContentsMargins(0, 0, 0, 0)
+        nab_lay.setSpacing(6)
+        self.btn_notes_add_note = QPushButton("")
+        self.btn_notes_add_note.setObjectName("NbPrimaryBtn")
+        self.btn_notes_add_note.setFixedHeight(32)
+        self.btn_notes_add_note.setCursor(Qt.PointingHandCursor)
+        self.btn_notes_add_note.setMenu(self._build_new_note_menu())
+        nab_lay.addWidget(self.btn_notes_add_note)
+
+        self.btn_notes_add_section = QPushButton("")
+        self.btn_notes_add_section.setObjectName("NbPrimaryBtn")
+        self.btn_notes_add_section.setFixedHeight(32)
+        self.btn_notes_add_section.setCursor(Qt.PointingHandCursor)
+        self.btn_notes_add_section.clicked.connect(self._on_add_section)
+        nab_lay.addWidget(self.btn_notes_add_section)
+        hub_lay.addWidget(self._notes_add_bar)
+
+        # Quick 4-Theme Swatch Switcher (White | Warm Red | Antique Paper Brown | Black)
+        self._theme_swatch_btns: dict[str, QPushButton] = {}
+        swatch_colors = {
+            "white": ("#FFFFFF", "#CBD4E1"),
+            "red": ("#E58A7E", "#A63B32"),
+            "brown": ("#E8D5B0", "#7C4D24"),
+            "black": ("#13151A", "#60A5FA"),
+        }
+        for sc_key in SUPPORTED_SCHEMES:
+            fill_c, ring_c = swatch_colors[sc_key]
+            sb_btn = QPushButton("")
+            sb_btn.setCheckable(True)
+            sb_btn.setChecked(self.scheme == sc_key)
+            sb_btn.setFixedSize(22, 22)
+            sb_btn.setCursor(Qt.PointingHandCursor)
+            sb_btn.setStyleSheet(
+                f"QPushButton {{ background:{fill_c}; border:2px solid {ring_c}; border-radius:11px; padding:0px; }}"
+                f"QPushButton:checked {{ border:3px solid {ring_c}; }}"
+            )
+            sb_btn.clicked.connect(lambda _=False, k=sc_key: self._set_scheme_direct(k))
+            self._theme_swatch_btns[sc_key] = sb_btn
+            hub_lay.addWidget(sb_btn)
+
+        root.addWidget(self.hub_bar)
+
         # 2. Body: sidebar + content card
         body = QHBoxLayout()
         body.setContentsMargins(10, 8, 10, 8)
@@ -538,6 +610,15 @@ class NotebookMessengerWindow(QMainWindow):
         card.setContentsMargins(0, 0, 0, 0)
         card.setSpacing(0)
         body.addWidget(self.content_card, 1)
+
+        self.hub_stack = QStackedWidget()
+        card.addWidget(self.hub_stack, 1)
+
+        # Hub 0: Classic Written Notes Workspace (Forum / Sections / Notes / Favorites / Tags)
+        self._notes_hub_page = QWidget()
+        notes_card = QVBoxLayout(self._notes_hub_page)
+        notes_card.setContentsMargins(0, 0, 0, 0)
+        notes_card.setSpacing(0)
 
         # 2a. Contextual top bar (note-type filter chips in Section view + contextual actions; hidden on Home)
         self.top_bar = QFrame()
@@ -580,7 +661,7 @@ class NotebookMessengerWindow(QMainWindow):
         top_lay.addWidget(self._top_actions_host)
 
         self.top_bar.setVisible(False)
-        card.addWidget(self.top_bar)
+        notes_card.addWidget(self.top_bar)
 
         # 2d. Scrollable page
         self.scroll = QScrollArea()
@@ -594,7 +675,7 @@ class NotebookMessengerWindow(QMainWindow):
         self._content_lay.setContentsMargins(12, 6, 12, 12)
         self._content_lay.setSpacing(10)
         self.scroll.setWidget(self._content_host)
-        card.addWidget(self.scroll, 1)
+        notes_card.addWidget(self.scroll, 1)
 
         # 2e. Pagination strip
         self.page_bar = QFrame()
@@ -616,7 +697,28 @@ class NotebookMessengerWindow(QMainWindow):
         self.btn_next_page.clicked.connect(lambda: self._change_page(1))
         pl.addWidget(self.btn_next_page)
         self.page_bar.setVisible(False)
-        card.addWidget(self.page_bar)
+        notes_card.addWidget(self.page_bar)
+
+        self.hub_stack.addWidget(self._notes_hub_page)
+
+        # Hub 1: Photo Album, Document Scanner & Visual Properties
+        self.photo_album_view = PhotoAlbumView(self.service, self.i18n, parent=self)
+        self.photo_album_view.open_note_requested.connect(self._open_note_from_hub)
+        self.photo_album_view.data_changed.connect(self._on_media_hub_data_changed)
+        self.hub_stack.addWidget(self.photo_album_view)
+
+        # Hub 2: 8-Second Video Note Reels
+        self.video_reels_view = VideoReelsView(self.service, self.i18n, parent=self)
+        self.video_reels_view.open_note_requested.connect(self._open_note_from_hub)
+        self.video_reels_view.data_changed.connect(self._on_media_hub_data_changed)
+        self.hub_stack.addWidget(self.video_reels_view)
+
+        # Hub 3: Radio & Second-by-Second Timestamp Markers
+        self.radio_markers_view = RadioMarkersView(self.service, self.audio, self.i18n, parent=self)
+        self.radio_markers_view.open_note_requested.connect(self._open_note_from_hub)
+        self.radio_markers_view.quick_record_requested.connect(self._on_open_quick_voice)
+        self.radio_markers_view.data_changed.connect(self._on_media_hub_data_changed)
+        self.hub_stack.addWidget(self.radio_markers_view)
 
         # 3. Dockable Sequential Audio Radio Player Bar (above bottom taskbar)
         self.radio_bar = self._build_radio_bar()
@@ -686,49 +788,42 @@ class NotebookMessengerWindow(QMainWindow):
             btn.style().unpolish(btn)
             btn.style().polish(btn)
 
-    def _make_sidebar_row_button(self, icon: str, text: str, object_name: str, height: int = 34) -> tuple[QPushButton, QLabel, ElidedLabel]:
-        """Build a direction-aware sidebar button (icon flush leading, elided text flowing RTL/LTR)."""
+    def _make_sidebar_row_button(self, icon: str, text: str, object_name: str, height: int = 38) -> tuple[QPushButton, QLabel, ElidedLabel]:
+        """Build a compact icon-only sidebar button (full text shown via tooltip on hover)."""
         btn = QPushButton("")
         btn.setObjectName(object_name)
-        btn.setFixedHeight(height)
+        btn.setFixedSize(38, height)
         btn.setCursor(Qt.PointingHandCursor)
         btn.setProperty("active", "false")
         lay = QHBoxLayout(btn)
-        lay.setContentsMargins(8, 0, 8, 0)
-        lay.setSpacing(6)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
         ic_lbl = QLabel(icon)
         ic_lbl.setObjectName("NbItemIcon")
-        ic_lbl.setFixedWidth(20)
         ic_lbl.setAlignment(Qt.AlignCenter)
         ic_lbl.setAttribute(Qt.WA_TransparentForMouseEvents, True)
-        lay.addWidget(ic_lbl)
+        lay.addWidget(ic_lbl, 1)
         tx_lbl = ElidedLabel(text)
         tx_lbl.setObjectName("NbItemText")
-        tx_lbl.setAlignment(self._abs_align | Qt.AlignVCenter)
+        tx_lbl.setVisible(False)
         tx_lbl.setAttribute(Qt.WA_TransparentForMouseEvents, True)
-        lay.addWidget(tx_lbl, 1)
         return btn, ic_lbl, tx_lbl
 
     def _build_sidebar(self) -> QFrame:
-        """Microsoft Edge-style vertical tabs sidebar with RTL-aligned New Tab, Tabs, and Options."""
+        """Compact icons-only vertical tabs rail (New Tab, Open Tabs, USB Sync, Options)."""
         sb = QFrame()
         sb.setObjectName("NbSidebar")
         sb.setFixedWidth(SIDEBAR_WIDTH)
         v = QVBoxLayout(sb)
         v.setContentsMargins(8, 8, 8, 8)
         v.setSpacing(6)
-
-        self.btn_sidebar_voice, self._sidebar_voice_icon_lbl, self._sidebar_voice_text_lbl = self._make_sidebar_row_button(
-            "🎙️", "", "EdgeRailPrimaryBtn", height=36
-        )
-        self.btn_sidebar_voice.clicked.connect(self._on_open_quick_voice)
-        v.addWidget(self.btn_sidebar_voice)
+        v.setAlignment(Qt.AlignHCenter)
 
         self.btn_new_tab, self._new_tab_icon_lbl, self._new_tab_text_lbl = self._make_sidebar_row_button(
-            "＋", "", "EdgeNewTabBtn", height=34
+            "＋", "", "EdgeNewTabBtn", height=36
         )
         self.btn_new_tab.clicked.connect(lambda _=False: self.new_tab())
-        v.addWidget(self.btn_new_tab)
+        v.addWidget(self.btn_new_tab, 0, Qt.AlignHCenter)
 
         sep_top = QFrame()
         sep_top.setObjectName("NbRailDivider")
@@ -743,8 +838,8 @@ class NotebookMessengerWindow(QMainWindow):
         self._open_tabs_host = QWidget()
         self._open_tabs_lay = QVBoxLayout(self._open_tabs_host)
         self._open_tabs_lay.setContentsMargins(0, 0, 0, 0)
-        self._open_tabs_lay.setSpacing(4)
-        self._open_tabs_lay.setAlignment(Qt.AlignTop)
+        self._open_tabs_lay.setSpacing(5)
+        self._open_tabs_lay.setAlignment(Qt.AlignTop | Qt.AlignHCenter)
         self._open_items_strip.setWidget(self._open_tabs_host)
         v.addWidget(self._open_items_strip, 1)
 
@@ -757,13 +852,13 @@ class NotebookMessengerWindow(QMainWindow):
             "🔄", "", "EdgeNewTabBtn", height=36
         )
         self.btn_sidebar_usb_sync.clicked.connect(self._on_open_usb_sync)
-        v.addWidget(self.btn_sidebar_usb_sync)
+        v.addWidget(self.btn_sidebar_usb_sync, 0, Qt.AlignHCenter)
 
         self.btn_settings_gear, self._gear_icon_lbl, self._gear_text_lbl = self._make_sidebar_row_button(
-            "⚙️", "", "EdgeOptionsBtn", height=34
+            "⚙️", "", "EdgeOptionsBtn", height=36
         )
         self.btn_settings_gear.clicked.connect(self._on_settings_gear_menu)
-        v.addWidget(self.btn_settings_gear)
+        v.addWidget(self.btn_settings_gear, 0, Qt.AlignHCenter)
         return sb
 
     def _active_root_category_id(self) -> int | None:
@@ -924,6 +1019,10 @@ class NotebookMessengerWindow(QMainWindow):
         self.btn_radio_playlist.clicked.connect(self._on_radio_playlist_menu)
         row1.addWidget(self.btn_radio_playlist)
 
+        self.btn_radio_add_marker = self._icon_button("📌", size=28)
+        self.btn_radio_add_marker.clicked.connect(self._on_radio_bar_add_marker)
+        row1.addWidget(self.btn_radio_add_marker)
+
         self.btn_radio_export_voice = self._icon_button("📤", size=28)
         self.btn_radio_export_voice.clicked.connect(self._on_export_voice_notes)
         row1.addWidget(self.btn_radio_export_voice)
@@ -983,11 +1082,8 @@ class NotebookMessengerWindow(QMainWindow):
         return bar
 
     def _build_new_note_menu(self) -> QMenu:
-        """Voice Note first, then one action per note type; labels are (re)translated in `_apply_ui_chrome`."""
+        """One action per note type; labels are (re)translated in `_apply_ui_chrome`."""
         menu = QMenu(self)
-        self._act_quick_voice_new = menu.addAction("🎙️")
-        self._act_quick_voice_new.triggered.connect(self._on_open_quick_voice)
-        menu.addSeparator()
         self._quick_add_note_actions = []
         for nt_key in NOTE_TYPES:
             act = menu.addAction(NOTE_TYPE_ICONS[nt_key])
@@ -996,11 +1092,8 @@ class NotebookMessengerWindow(QMainWindow):
         return menu
 
     def _build_title_add_menu(self) -> QMenu:
-        """Quick-create menu for the title bar Add icon: Voice Note FIRST, all note types + section + favorites."""
+        """Quick-create menu for the title bar Add icon: all note types + section + favorites."""
         menu = QMenu(self)
-        self._act_title_add_voice = menu.addAction("🎙️")
-        self._act_title_add_voice.triggered.connect(self._on_open_quick_voice)
-        menu.addSeparator()
         self._title_add_note_actions = []
         for nt_key in NOTE_TYPES:
             act = menu.addAction(NOTE_TYPE_ICONS[nt_key])
@@ -1060,13 +1153,10 @@ class NotebookMessengerWindow(QMainWindow):
             close_tip=self.i18n.t("win_close"),
             ontop_tip=self.i18n.t("win_ontop"),
         )
-        self.btn_title_voice.setToolTip(self.i18n.t("btn_quick_voice_note"))
         self.btn_title_add.setToolTip(self.i18n.t("btn_new_note").lstrip("+ ").strip())
         self.btn_calendar.setToolTip(self.i18n.t("btn_open_calendar"))
         self.btn_title_radio.setToolTip(self.i18n.t("btn_radio"))
         self.btn_title_usb_sync.setToolTip(self.i18n.t("tip_usb_sync"))
-        if hasattr(self, "_act_title_add_voice"):
-            self._act_title_add_voice.setText(self.i18n.t("btn_quick_voice_note"))
         for act, nt_key in getattr(self, "_title_add_note_actions", ()):
             act.setText(self.i18n.t(f"type_filter_{nt_key}"))
         if hasattr(self, "_act_title_add_section"):
@@ -1079,11 +1169,6 @@ class NotebookMessengerWindow(QMainWindow):
 
         # Edge-style vertical tabs sidebar chrome (explicitly direction-aware RTL/LTR)
         self.sidebar.setLayoutDirection(direction)
-        self.btn_sidebar_voice.setLayoutDirection(direction)
-        voice_lbl = self.i18n.t("btn_quick_voice_note").replace("🎙️", "").strip()
-        self._sidebar_voice_text_lbl.setText(voice_lbl)
-        self._sidebar_voice_text_lbl.setAlignment(self._abs_align | Qt.AlignVCenter)
-        self.btn_sidebar_voice.setToolTip(self.i18n.t("voice_notes_banner_hint"))
         self.btn_new_tab.setLayoutDirection(direction)
         self._new_tab_text_lbl.setText(self.i18n.t("btn_new_tab_short"))
         self._new_tab_text_lbl.setAlignment(self._abs_align | Qt.AlignVCenter)
@@ -1103,6 +1188,24 @@ class NotebookMessengerWindow(QMainWindow):
         self._apply_window_pattern()
         self.btn_prev_page.setText(self.i18n.t("page_prev"))
         self.btn_next_page.setText(self.i18n.t("page_next"))
+
+        # Primary 4-Hub Bar labels (Order: Written Notes -> Photos -> Videos -> Radio)
+        self.hub_bar.setLayoutDirection(direction)
+        self.btn_hub_notes.setText(f"📝  {self.i18n.t('hub_notes')}")
+        self.btn_hub_photos.setText(f"🖼️  {self.i18n.t('hub_photos')}")
+        self.btn_hub_videos.setText(f"🎬  {self.i18n.t('hub_videos')}")
+        self.btn_hub_radio.setText(f"📻  {self.i18n.t('hub_radio')}")
+        self.btn_notes_add_note.setText(f"＋  {self.i18n.t('btn_new_note').lstrip('+ ').strip()}")
+        self.btn_notes_add_section.setText(f"＋  {self.i18n.t('btn_new_section').lstrip('+ ').strip()}")
+        self._notes_add_bar.setVisible(self.active_hub == "notes")
+        for sc_key, sb_btn in self._theme_swatch_btns.items():
+            sb_btn.setChecked(self.scheme == sc_key)
+            sb_btn.setToolTip(scheme_label(sc_key, self.i18n.lang))
+        self.photo_album_view.apply_i18n(self.i18n)
+        self.video_reels_view.apply_i18n(self.i18n)
+        self.radio_markers_view.apply_i18n(self.i18n)
+        if hasattr(self, "btn_radio_add_marker"):
+            self.btn_radio_add_marker.setToolTip(self.i18n.t("tip_radio_add_marker"))
 
         # Radio bar texts
         self.lbl_radio_hdr.setText(self.i18n.t("radio_short_title"))
@@ -1125,7 +1228,7 @@ class NotebookMessengerWindow(QMainWindow):
         self.title_search_input.setPlaceholderText(f"🔍  {self.i18n.t('title_search_ph')}")
         self.title_search_input.setAlignment(self._abs_align)
         spal = self.title_search_input.palette()
-        spal.setColor(QPalette.PlaceholderText, QColor("#B7D8CA"))
+        spal.setColor(QPalette.PlaceholderText, QColor(get_palette(self.theme, self.scheme).text_muted))
         self.title_search_input.setPalette(spal)
         self._search_popup.setLayoutDirection(direction)
         self.btn_quick_add.setToolTip(self.i18n.t("btn_new_note"))
@@ -1171,15 +1274,15 @@ class NotebookMessengerWindow(QMainWindow):
 
     def _on_scheme_changed(self) -> None:
         self.scheme = normalize_scheme(self.scheme_combo.currentData())
+        self.theme = "dark" if self.scheme == "black" else "light"
         self.service.set_setting("scheme", self.scheme)
+        self.service.set_setting("theme", self.theme)
         self._apply_ui_chrome()
         self.reload()
 
     def _on_toggle_theme(self) -> None:
-        self.theme = "light" if self.theme == "dark" else "dark"
-        self.service.set_setting("theme", self.theme)
-        self._apply_ui_chrome()
-        self.reload()
+        next_scheme = "white" if self.scheme == "black" or self.theme == "dark" else "black"
+        self._set_scheme_direct(next_scheme)
 
     def _on_lang_changed(self) -> None:
         lg = str(self.lang_combo.currentData() or "ar")
@@ -1316,6 +1419,8 @@ class NotebookMessengerWindow(QMainWindow):
         self._search_timer.stop()
         if hasattr(self, "_search_popup"):
             self._search_popup.hide()
+        if hasattr(self, "video_reels_view"):
+            self.video_reels_view.set_active(False)
         if hasattr(self, "audio"):
             self.audio.cleanup()
         super().closeEvent(event)
@@ -1976,9 +2081,7 @@ class NotebookMessengerWindow(QMainWindow):
         if not hasattr(self, "_open_tabs_lay"):
             return
         self._clear_layout(self._open_tabs_lay)
-        can_close = len(self._open_items) > 1
         direction = Qt.RightToLeft if self.i18n.is_rtl else Qt.LeftToRight
-        abs_align = self._abs_align
         for idx, it in enumerate(self._open_items):
             is_act = idx == self._active_tab_idx
             act_flag = "true" if is_act else "false"
@@ -1986,53 +2089,35 @@ class NotebookMessengerWindow(QMainWindow):
             row.setObjectName("EdgeVerticalTab")
             row.setLayoutDirection(direction)
             row.setProperty("active", act_flag)
-            row.setFixedHeight(34)
+            row.setFixedSize(38, 38)
             pl = QHBoxLayout(row)
-            pl.setContentsMargins(4, 2, 4, 2)
-            pl.setSpacing(2)
+            pl.setContentsMargins(2, 2, 2, 2)
+            pl.setSpacing(0)
 
             btn = QPushButton("")
             btn.setObjectName("TaskbarActiveItem")
             btn.setLayoutDirection(direction)
-            btn.setFixedHeight(28)
-            btn.setMinimumWidth(0)
-            btn.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+            btn.setFixedSize(34, 34)
             btn.setCursor(Qt.PointingHandCursor)
             btn.setProperty("active", act_flag)
-            btn.setToolTip(f"{it['icon']} {it['full_label']}")
+            close_hint = f" ({self.i18n.t('btn_close_tab')}: Ctrl+W)" if len(self._open_items) > 1 else ""
+            btn.setToolTip(f"{it['icon']} {it['full_label']}{close_hint}")
             bl = QHBoxLayout(btn)
-            bl.setContentsMargins(4, 0, 4, 0)
-            bl.setSpacing(6)
-            ic_lbl = QLabel(str(it["icon"] or ""))
+            bl.setContentsMargins(0, 0, 0, 0)
+            bl.setSpacing(0)
+            ic_lbl = QLabel(str(it["icon"] or "📄"))
             ic_lbl.setObjectName("NbItemIcon")
-            ic_lbl.setFixedWidth(20)
             ic_lbl.setAlignment(Qt.AlignCenter)
             ic_lbl.setAttribute(Qt.WA_TransparentForMouseEvents, True)
-            bl.addWidget(ic_lbl)
-            tx_lbl = ElidedLabel(str(it["full_label"] or it["label"] or ""))
-            tx_lbl.setObjectName("NbItemText")
-            tx_lbl.setAlignment(abs_align | Qt.AlignVCenter)
-            tx_lbl.setAttribute(Qt.WA_TransparentForMouseEvents, True)
-            bl.addWidget(tx_lbl, 1)
+            bl.addWidget(ic_lbl, 1)
 
             btn.clicked.connect(lambda _=False, i=idx: self.switch_to_tab(i))
             btn.setContextMenuPolicy(Qt.CustomContextMenu)
             btn.customContextMenuRequested.connect(
                 lambda pos, b=btn, i=idx: self._on_open_item_context(b, pos, i)
             )
-            pl.addWidget(btn, 1)
-
-            if can_close:
-                b_x = QPushButton("✕")
-                b_x.setObjectName("TaskbarTabClose")
-                b_x.setProperty("active", act_flag)
-                b_x.setFixedSize(22, 22)
-                b_x.setCursor(Qt.PointingHandCursor)
-                b_x.setToolTip(self.i18n.t("btn_close_tab"))
-                b_x.clicked.connect(lambda _=False, i=idx: self.close_tab(i))
-                pl.addWidget(b_x, 0, Qt.AlignVCenter)
-
-            self._open_tabs_lay.addWidget(row)
+            pl.addWidget(btn)
+            self._open_tabs_lay.addWidget(row, 0, Qt.AlignHCenter)
 
     def _on_open_item_context(self, btn: QPushButton, pos: QPoint, idx: int) -> None:
         menu = QMenu(self)
@@ -2054,9 +2139,61 @@ class NotebookMessengerWindow(QMainWindow):
                 return
 
     # ------------------------------------------------------------------
+    # Primary 4-Hub Navigation (Notes -> Photos -> Videos -> Radio)
+    # ------------------------------------------------------------------
+    def set_active_hub(self, hub_key: str) -> None:
+        order = ("notes", "photos", "videos", "radio")
+        key = hub_key if hub_key in order else "notes"
+        self.active_hub = key
+        for k, b in self._hub_buttons.items():
+            b.setChecked(k == key)
+        idx = order.index(key)
+        self.hub_stack.setCurrentIndex(idx)
+        if hasattr(self, "_notes_add_bar"):
+            self._notes_add_bar.setVisible(key == "notes")
+        self.video_reels_view.set_active(key == "videos")
+        if key == "photos":
+            self.photo_album_view.reload()
+        elif key == "videos":
+            self.video_reels_view.reload()
+        elif key == "radio":
+            self.radio_markers_view.reload()
+
+    def _open_note_from_hub(self, note_id: int) -> None:
+        self.set_active_hub("notes")
+        self.open_note_detail(int(note_id))
+
+    def _on_media_hub_data_changed(self) -> None:
+        if self.active_hub == "notes":
+            self.reload()
+
+    def _on_radio_bar_add_marker(self) -> None:
+        cur = self.audio.current_item()
+        if not cur or cur.get("id") is None:
+            self.set_active_hub("radio")
+            return
+        aid = int(cur["id"])
+        pos_ms = max(0, int(self.slider_radio_seek.value()))
+        sec = pos_ms // 1000
+        is_ar = self.i18n.lang == "ar"
+        cmt, ok = QInputDialog.getText(
+            self,
+            "📌 علامة صوتية بالثانية" if is_ar else "📌 Audio Timestamp Marker",
+            (f"اكتب تعليقاً عند الثانية {sec} ({format_duration_ms(pos_ms)}):" if is_ar
+             else f"Write a comment at second {sec} ({format_duration_ms(pos_ms)}):"),
+        )
+        if not ok:
+            return
+        self.service.media_hub.add_audio_marker(aid, pos_ms, cmt)
+        if self.active_hub == "radio":
+            self.radio_markers_view.reload()
+
+    # ------------------------------------------------------------------
     # Navigation & breadcrumbs
     # ------------------------------------------------------------------
     def go_home(self) -> None:
+        if self.active_hub != "notes":
+            self.set_active_hub("notes")
         self.current_view = "forum"
         self.current_category_id = None
         self.current_section_id = None
@@ -2087,6 +2224,8 @@ class NotebookMessengerWindow(QMainWindow):
         self.reload()
 
     def open_section(self, section_id: int) -> None:
+        if self.active_hub != "notes":
+            self.set_active_hub("notes")
         sec = self.service.get_section(int(section_id))
         if sec is None or not sec.get("accepts_notes"):
             self._prune_inactive_tabs_for("section", int(section_id))
@@ -2103,6 +2242,8 @@ class NotebookMessengerWindow(QMainWindow):
         self.reload()
 
     def open_note_detail(self, note_id: int) -> None:
+        if self.active_hub != "notes":
+            self.set_active_hub("notes")
         note = self.service.get_note(int(note_id))
         if note is None:
             self._prune_inactive_tabs_for("note", int(note_id))
@@ -2125,6 +2266,8 @@ class NotebookMessengerWindow(QMainWindow):
         self.reload()
 
     def open_favorite_list(self, list_id: int) -> None:
+        if self.active_hub != "notes":
+            self.set_active_hub("notes")
         fl = self.service.get_favorite_list(int(list_id))
         if fl is None:
             self.go_home()
@@ -2140,6 +2283,8 @@ class NotebookMessengerWindow(QMainWindow):
         self.reload()
 
     def open_tag_view(self, tag: str) -> None:
+        if self.active_hub != "notes":
+            self.set_active_hub("notes")
         clean = (tag or "").strip().lstrip("#").strip()
         if not clean:
             return
@@ -2529,7 +2674,6 @@ class NotebookMessengerWindow(QMainWindow):
         return card
 
     def _render_forum_home(self) -> None:
-        self._content_lay.addWidget(self._build_home_voice_sync_banner())
         secs = self.service.list_sections()
         if not secs:
             self._content_lay.addWidget(
@@ -4216,6 +4360,8 @@ class NotebookMessengerWindow(QMainWindow):
             self.reload()
             self._sync_radio_queue()
             self._refresh_radio_bar_state()
+            if hasattr(self, "radio_markers_view"):
+                self.radio_markers_view.reload()
 
     def _on_open_usb_sync(self, preselected_note_ids: list[int] | None = None) -> None:
         dlg = UsbSyncDialog(
@@ -4814,7 +4960,6 @@ class NotebookMessengerWindow(QMainWindow):
         t = self.i18n.t
         action = t("palette_kind_action")
         cmds: list[PaletteCommand] = [
-            PaletteCommand("🎙️", t("btn_quick_voice_note"), action, self._on_open_quick_voice),
             PaletteCommand("🔄", t("btn_usb_sync"), action, self._on_open_usb_sync),
         ]
         for nt_key in NOTE_TYPES:
