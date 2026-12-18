@@ -34,49 +34,44 @@
 
 ---
 
-## لقطات من الإصدار 1.8.5 Gold | Screenshots
+## لقطات من الإصدار 1.8.5 Gold | Screenshots (All 10 Languages & 4 Themes)
 
-### شاشة الترحيب | Splash Screen (1.8.5 Gold)
+### شاشة الترحيب بالهوية الجديدة (خلفية بيضاء + ألوان الطيف السبعة) | Splash Screen (1.8.5 Gold)
 <p align="center">
-  <img src="docs/screenshots/01_splash_screen.jpg" alt="MOUSSAHAMDI Notebook 1.8.5 Gold — Splash Screen" width="760" />
+  <img src="docs/screenshots/01_splash_screen.jpg" alt="MOUSSAHAMDI Notebook 1.8.5 Gold — White & 7-Spectrum Splash Screen" width="760" />
 </p>
 
-### الواجهة الرئيسية، شريط الصوتيات والمزامنة البارز، وطيّ الأقسام | Home, Voice-First Banner & Collapsible Sections
-<p align="center">
-  <img src="docs/screenshots/02_home_collapsible_sections.png" alt="MOUSSAHAMDI Notebook 1.8.5 Gold Home View with Voice-First Banner and Collapsible Sections" width="900" />
-</p>
-
-### الملاحظات الصوتية كأول خيار والأيقونات المرئية العشوائية | Voice-First Quick Recorder & Random Picture Icons
-| نافذة التسجيل الصوتي السريع (بضغطة واحدة + 56 أيقونة عشوائية) | عرض القسم وتصفية الصوتيات مع الأيقونات وزر الإرسال اللاسلكي |
+### المحاور الأربعة والتنسيقات الأربعة لراحة العين | 4 Hubs & 4 Eye-Comfort Themes
+| 1. الملاحظات المكتوبة (الأبيض — أزرار إضافة بارزة وتبويبات أيقونات فقط) | 2. ألبوم الصور وماسح المستندات (البني ورق قديم) |
 | :---: | :---: |
-| <img src="docs/screenshots/09_quick_voice_dialog.png" alt="Quick Voice Note Dialog with Random Visual Icons" width="440" /> | <img src="docs/screenshots/08_voice_first_random_icons.png" alt="Voice Notes Section View with Random Icons and Wireless Send" width="440" /> |
+| <img src="docs/screenshots/02_home_collapsible_sections.png" alt="Written Notes Hub — White Theme" width="460" /> | <img src="docs/screenshots/08_photos_doc_scanner.png" alt="Photos & Student Document Scanner — Antique Brown Theme" width="460" /> |
 
-### التبادل اللاسلكي والمزامنة الثنائية مع الموبايل (Wi-Fi / Hotspot / USB) | Wireless Exchange & USB Sync
-<p align="center">
-  <img src="docs/screenshots/10_wireless_and_usb_sync.png" alt="Offline Wireless Note Exchange and USB Bidirectional Sync Dialog" width="800" />
-</p>
-
-### حول البرنامج ودليل الاستخدام (MIT Open Source — www.moussahamdi.com) | About & User Guide
-<p align="center">
-  <img src="docs/screenshots/11_about_and_user_guide.png" alt="About Dialog, Program Info and User Guide" width="720" />
-</p>
-
-### شريط العنوان وقائمة المفضلة ومحرك البحث والتقويم | Title Bar, 200K Search & 6-View Calendar
-<p align="center">
-  <img src="docs/screenshots/03_titlebar_favorites_tabs.png" alt="Branded emerald & gold title bar with Quick Voice, Sync, Radio, Search and Favorites" width="860" />
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/04_search_engine_200k.png" alt="Fast SQL text and image search across 200,000 notes" width="760" />
-</p>
-
-| العرض الشهري (Month View) | عرض الأسبوعين (Two-Week View) |
+| 3. الفيديوهات — ريلز 8 ثوانٍ (الأحمر الدافئ لراحة العين) | 4. الراديو وعلامات الثواني والتعليقات (الأسود) |
 | :---: | :---: |
-| <img src="docs/screenshots/05_calendar_month_view.png" alt="Calendar Month View" width="440" /> | <img src="docs/screenshots/06_calendar_twoweek_view.png" alt="Calendar Two-Week View" width="440" /> |
+| <img src="docs/screenshots/09_videos_8s_reels.png" alt="Videos 8s Reels Hub — Warm Red Theme" width="460" /> | <img src="docs/screenshots/12_radio_timestamp_markers.png" alt="Radio with Second-by-Second Markers — Black Theme" width="460" /> |
 
-<p align="center">
-  <img src="docs/screenshots/07_calendar_day_view.png" alt="Calendar Day View" width="760" />
-</p>
+### المزامنة (USB / Wi-Fi)، حول البرنامج، البحث والتقويم | Sync, About, Search & 6-View Calendar
+| التبادل والمزامنة عبر Wi-Fi وUSB | حول البرنامج ودليل الاستخدام 1.8.5 Gold |
+| :---: | :---: |
+| <img src="docs/screenshots/10_wireless_and_usb_sync.png" alt="Offline Wireless & USB Sync" width="460" /> | <img src="docs/screenshots/11_about_and_user_guide.png" alt="About & User Guide 1.8.5 Gold" width="460" /> |
+
+| محرك البحث الفوري | تقويم الـ 6 عروض (العرض الشهري) |
+| :---: | :---: |
+| <img src="docs/screenshots/04_search_engine_200k.png" alt="Instant SQL Search Engine" width="460" /> | <img src="docs/screenshots/05_calendar_month_view.png" alt="6-View Calendar Month View" width="460" /> |
+
+### 🌍 لقطات الشاشة بكل اللغات الـ 10 | Screenshots in All 10 Languages
+| اللغة / Language | الملاحظات المكتوبة (White) | الصور والمستندات (Brown) | الفيديوهات 8s (Red) | الراديو والعلامات (Black) | التقويم (Calendar) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **العربية (ar)** | [View](docs/screenshots/langs/ar/01_home_notes.jpg) | [View](docs/screenshots/langs/ar/02_photos_scanner.jpg) | [View](docs/screenshots/langs/ar/03_videos_reels.jpg) | [View](docs/screenshots/langs/ar/04_radio_markers.jpg) | [View](docs/screenshots/langs/ar/05_calendar.jpg) |
+| **English (en)** | [View](docs/screenshots/langs/en/01_home_notes.jpg) | [View](docs/screenshots/langs/en/02_photos_scanner.jpg) | [View](docs/screenshots/langs/en/03_videos_reels.jpg) | [View](docs/screenshots/langs/en/04_radio_markers.jpg) | [View](docs/screenshots/langs/en/05_calendar.jpg) |
+| **Français (fr)** | [View](docs/screenshots/langs/fr/01_home_notes.jpg) | [View](docs/screenshots/langs/fr/02_photos_scanner.jpg) | [View](docs/screenshots/langs/fr/03_videos_reels.jpg) | [View](docs/screenshots/langs/fr/04_radio_markers.jpg) | [View](docs/screenshots/langs/fr/05_calendar.jpg) |
+| **Español (es)** | [View](docs/screenshots/langs/es/01_home_notes.jpg) | [View](docs/screenshots/langs/es/02_photos_scanner.jpg) | [View](docs/screenshots/langs/es/03_videos_reels.jpg) | [View](docs/screenshots/langs/es/04_radio_markers.jpg) | [View](docs/screenshots/langs/es/05_calendar.jpg) |
+| **Deutsch (de)** | [View](docs/screenshots/langs/de/01_home_notes.jpg) | [View](docs/screenshots/langs/de/02_photos_scanner.jpg) | [View](docs/screenshots/langs/de/03_videos_reels.jpg) | [View](docs/screenshots/langs/de/04_radio_markers.jpg) | [View](docs/screenshots/langs/de/05_calendar.jpg) |
+| **Italiano (it)** | [View](docs/screenshots/langs/it/01_home_notes.jpg) | [View](docs/screenshots/langs/it/02_photos_scanner.jpg) | [View](docs/screenshots/langs/it/03_videos_reels.jpg) | [View](docs/screenshots/langs/it/04_radio_markers.jpg) | [View](docs/screenshots/langs/it/05_calendar.jpg) |
+| **中文 (zh)** | [View](docs/screenshots/langs/zh/01_home_notes.jpg) | [View](docs/screenshots/langs/zh/02_photos_scanner.jpg) | [View](docs/screenshots/langs/zh/03_videos_reels.jpg) | [View](docs/screenshots/langs/zh/04_radio_markers.jpg) | [View](docs/screenshots/langs/zh/05_calendar.jpg) |
+| **日本語 (ja)** | [View](docs/screenshots/langs/ja/01_home_notes.jpg) | [View](docs/screenshots/langs/ja/02_photos_scanner.jpg) | [View](docs/screenshots/langs/ja/03_videos_reels.jpg) | [View](docs/screenshots/langs/ja/04_radio_markers.jpg) | [View](docs/screenshots/langs/ja/05_calendar.jpg) |
+| **Русский (ru)** | [View](docs/screenshots/langs/ru/01_home_notes.jpg) | [View](docs/screenshots/langs/ru/02_photos_scanner.jpg) | [View](docs/screenshots/langs/ru/03_videos_reels.jpg) | [View](docs/screenshots/langs/ru/04_radio_markers.jpg) | [View](docs/screenshots/langs/ru/05_calendar.jpg) |
+| **Türkçe (tr)** | [View](docs/screenshots/langs/tr/01_home_notes.jpg) | [View](docs/screenshots/langs/tr/02_photos_scanner.jpg) | [View](docs/screenshots/langs/tr/03_videos_reels.jpg) | [View](docs/screenshots/langs/tr/04_radio_markers.jpg) | [View](docs/screenshots/langs/tr/05_calendar.jpg) |
 
 ---
 
@@ -86,7 +81,7 @@
 - **Windows (x64):** معالج التثبيت (`.exe`) والنسخة المحمولة (`.zip`)
 - **Linux:** حزمة `.AppImage` الشاملة، `.deb` (Ubuntu/Debian/Mint)، `.rpm` (Fedora/openSUSE)، و`.tar.gz` المحمولة
 - **macOS:** حزم `.dmg` لمعالجات Apple Silicon (`arm64`) وIntel (`x86_64`)
-- **Mobile (`1.0.0`):** تطبيق أندرويد/هارموني (`.apk`) وآيفون/آيباد iOS (`.ipa`) من [مستودع الموبايل الرسمي](https://github.com/moussahamdi/moussahamdi-notebook-mobile/releases)
+- **Mobile (`1.2.0`):** تطبيق أندرويد / Huawei AppGallery (`.apk` / `.aab`) وآيفون/آيباد iOS (`.ipa`) من [مستودع الموبايل الرسمي](https://github.com/moussahamdi/moussahamdi-notebook-mobile/releases)
 - **التحقق الأمني:** ملف `SHA256SUMS.txt` مرفق مع كل إصدار في [صفحة الإصدارات](https://github.com/moussahamdi/moussahamdi-notebook/releases).
 
 ---
